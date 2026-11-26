@@ -74,6 +74,23 @@ module.exports = createRoute({
       if (body[k] === undefined) continue;
       // 敏感字段（gbCookie）为空串时跳过不覆盖：留空 = 不改
       if (k === "gbCookie" && String(body[k]).trim() === "") continue;
+      // 2026-11-26 bugfix：gbUserAgent 与 gbCookie 必须成对。GameBanana 会话绑定登录时的完整 UA，
+      //   UA 一变 Cookie 即失效。油猴面板每次打开都会把当前设备 UA 同步上来，于是「PC 上采集的
+      //   完整 Cookie」被「手机 UA」顶掉，表现为凭证完好却恒判未登录；用户据此以为会话过期，
+      //   再在无 GM_cookie 的环境重新采集，就把凭证彻底写成了残缺串。
+      //   但不能一刀切禁止单独改 UA——UA 被无头浏览器污染时需要能改回真实值（同日既有修复）。
+      //   故只拦「跨设备类别」的覆盖：桌面 UA ↔ 移动 UA 互顶必然失效；同类别（仅版本号差异
+      //   或污染修正）一律放行。
+      if (k === "gbUserAgent") {
+        const looksMobile = (agentText) => /Mobile|Android|iPhone|iPad|iPod/i.test(String(agentText || ""));
+        const incomingAgent = String(body[k] || "");
+        const storedCookie = String(cfgNow.gbCookie || "").trim();
+        const storedAgent = String(cfgNow.gbUserAgent || "");
+        const cookieSubmitted = typeof body.gbCookie === "string" && String(body.gbCookie).trim() !== "";
+        const crossesDeviceClass =
+          storedCookie && !cookieSubmitted && looksMobile(incomingAgent) !== looksMobile(storedAgent);
+        if (crossesDeviceClass) continue;
+      }
       // 下载内容开关只存 files/images 两个布尔，其它字段丢掉
       if (k === "downloadToggles") {
         cfgNow[k] = cfg.normalizeDownloadToggles(body[k]);
