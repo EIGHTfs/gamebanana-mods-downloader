@@ -30,9 +30,41 @@ module.exports = createRoute({
     const body = await readBody(req);
     const cfgNow = cfg.readConfig();
     // 写时清洗：兼容油猴组合文本「Cookie=...」+ JSON 脏值 '{"cookie":"..."}'
+    // 2026-11-26 bugfix：非空还不够，必须含登录票据 sess 才允许写。
+    //   原因：sess 是 HttpOnly，只有 GM_cookie API 能读到；Chromium 系 Tampermonkey 不提供
+    //   该 API，脚本回退 document.cookie 后只能拿到 _ga/rmc/_clck 等非 HttpOnly 项。
+    //   这份残缺串一旦写入，会把原本完整的凭证静默覆盖，此后平台恒判未登录
+    //   （实测：339 字符 / 6 项 / 无 sess 打会话接口 _bIsLoggedIn=false，换真实浏览器 UA 仍 false）。
+    //   故缺 sess 的写入一律拒绝，避免好凭证被坏凭证顶掉且无法回滚。
     if (typeof body.gbCookie === "string") {
       const cleaned = cleanCookie(body.gbCookie);
-      if (cleaned) body.gbCookie = cleaned; // 非空才写，避免空值覆盖
+      if (cleaned) {
+        // 按分号切分逐项比对名称，且要求取到非空值——`sess=`（空值）等同于没有票据，
+        // 同时避免把 sessXXX=bad 这类同名前缀项误判成 sess
+        const hasUsableSess = (cookieText) =>
+          String(cookieText || "")
+            .split(";")
+            .some((pair) => {
+              const eq = String(pair).indexOf("=");
+              if (eq < 0) return false;
+              return pair.slice(0, eq).trim() === "sess" && pair.slice(eq + 1).trim() !== "";
+            });
+        if (!hasUsableSess(cleaned)) {
+          const currentHasSess = hasUsableSess(cfgNow.gbCookie);
+          return sendJson(
+            res,
+            {
+              ok: false,
+              error: currentHasSess
+                ? "拒绝覆盖：提交的 Cookie 不含 sess（GameBanana 登录票据，属 HttpOnly，普通脚本读不到），而已存凭证是完整的。用当前浏览器 document.cookie 的内容覆盖会导致永久未登录。"
+                : "提交的 Cookie 不含 sess（GameBanana 登录票据，属 HttpOnly）。请改用 Violentmonkey 或 Firefox 版 Tampermonkey 采集，或手动粘贴含 sess 的完整 Cookie。",
+              hasSess: false,
+            },
+            400
+          );
+        }
+        body.gbCookie = cleaned;
+      }
     }
     // 2026-09-11 bugfix：GB 会话绑定登录浏览器完整 UA（OS+版本号全部一致），
     // gbUserAgent 必须允许前端写入，否则 UA 不匹配时 /api/gb-login-status 始终返回未登录
