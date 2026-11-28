@@ -677,6 +677,37 @@ async function step2FindAndMove(target, mod, obj, finalDir, trashRoot) {
   const warehouseFiles = (found && found.warehouseFiles) || [];
   const moveFilesOnly = (found && found.moveFilesOnly) || [];
   const movedList = [];
+
+  // 2026-11-29 快速路径：mod 改名 / 换分类目录时，直接把旧目录重命名成新路径。
+  //   原来的做法是「逐文件搬进新目录 → 旧目录剩下的全是重复 → 整体搬进 .trash」，
+  //   对大目录（单库曾达 11.7 GB）要搬几万次 IO，还会留下一份完整的 .trash 副本。
+  //   而 findExistingDir 是按文件名反查定位旧目录的，与目录名无关 ——
+  //   也就是说「旧目录」和「目标目录」之间只差一个路径，rename 即可，无需搬内容。
+  //
+  //   只判两个结构条件，不做任何内容检查：不在 HTML 列表里的图片/压缩包
+  //   不代表杂物（mod 旧版附件正是这种形态），拿列表当判据会误伤 —— 这个坑刚踩过。
+  //   旧目录里若真混了别的 mod 的文件，也是跟着走到新位置（文件仍在），
+  //   比搬进 .trash 后无人认领要好。
+  if (foundDirs.length === 1 && !(await exists(finalDir))) {
+    try {
+      await fsp.mkdir(path.dirname(finalDir), { recursive: true });
+      // 二次确认：从上面那次 exists 到这里之间可能有并发任务建出了 finalDir。
+      //   rename 落到「已存在的空目录」会静默替换掉它（Linux 语义），
+      //   落到「已存在的非空目录」才报 ENOTEMPTY。所以必须把窗口压到最小。
+      if (!(await exists(finalDir))) {
+        const oldPath = foundDirs[0].dir;
+        await fsp.rename(oldPath, finalDir);
+        // 后验证：确认是「搬过去了」而不是「覆盖掉了什么」——
+        //   旧路径必须已消失，新路径必须存在。任一不成立就退回原逻辑。
+        if (!(await exists(oldPath)) && (await exists(finalDir))) {
+          return { foundDirs: [], warehouseFiles: [], moveFilesOnly: [], movedList: [foundDirs[0].relDir + "(重命名)"] };
+        }
+      }
+    } catch (_) {
+      // 跨卷（EXDEV）、目标父目录不可写、目标已存在等 → 落回下面的搬文件逻辑
+    }
+  }
+
   if (foundDirs.length) {
     for (const f of foundDirs) {
       const mv = moveDirTo(f.dir, finalDir, trashRoot);
