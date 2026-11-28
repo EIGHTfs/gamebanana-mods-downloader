@@ -174,20 +174,26 @@ function organizeDir(modDir, trashDir, modId, relDir) {
       kept.push(name);
       continue;
     }
-    // ③ 仅图片类（jpg/png/gif/webp 等）不在列表 → 移入垃圾桶（md5 名图、序列名图、
-    //    别 mod 预览图等历史遗留；保留原名供 trash-restore 找回）
-    const src = path.join(modDir, name);
-    // 2026-08-26：垃圾桶保留来源目录结构（trashDir/<relDir>/<文件名>）
-    const baseTrashDir = relDir ? path.join(trashDir, relDir) : trashDir;
-    let dst = path.join(baseTrashDir, name);
-    if (fs.existsSync(dst)) dst = path.join(baseTrashDir, `auto-整理-${Date.now()}-${name}`);
-    try {
-      fs.renameSync(src, dst);
-      moved.push(name);
-    } catch (_) {
-      // 跨卷/失败 → 复制再删源
-      try { fs.copyFileSync(src, dst); fs.unlinkSync(src); moved.push(name); } catch (_) {}
-    }
+    // ③ 【2026-11-28 已停用】仅图片类不在 HTML 列表 → 移入垃圾桶
+    //   停用原因：mod 更新后新版 HTML 的 images 列表只含新图，旧图（序列名图、md5 名图、
+    //   预览图）自然不在列表里；lookupModId 又依赖 index 里恰好收录了这张图，收录不到就
+    //   「反查失败」，于是被当成遗留垃圾搬进 .trash。实测单库因此累积到 11.7 GB，
+    //   而其中大量图片在新位置仍能找到同内容副本——说明它们不是垃圾，是旧版本附件。
+    //   判据本身的缺陷：把「我们生成的 HTML」当成文件归属的唯一真相，而 HTML 只描述
+    //   当前版本；「不在列表」≠「不属于这个 mod」。
+    //   保留原实现以便需要时恢复（例如确实要清理串进目录的外来图片）。
+    // const src = path.join(modDir, name);
+    // // 2026-08-26：垃圾桶保留来源目录结构（trashDir/<relDir>/<文件名>）
+    // const baseTrashDir = relDir ? path.join(trashDir, relDir) : trashDir;
+    // let dst = path.join(baseTrashDir, name);
+    // if (fs.existsSync(dst)) dst = path.join(baseTrashDir, `auto-整理-${Date.now()}-${name}`);
+    // try {
+    //   fs.renameSync(src, dst);
+    //   moved.push(name);
+    // } catch (_) {
+    //   // 跨卷/失败 → 复制再删源
+    //   try { fs.copyFileSync(src, dst); fs.unlinkSync(src); moved.push(name); } catch (_) {}
+    // }
   }
   return { moved, kept, skipped: false };
 }
