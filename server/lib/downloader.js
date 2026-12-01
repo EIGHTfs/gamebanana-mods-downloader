@@ -552,10 +552,17 @@ function moveDirTo(src, dst, trashRoot) {
       try { fs.rmSync(path.join(src, "description.html"), { force: true }); fs.rmdirSync(src); } catch (_) {}
     } else {
       // 2026-08-26「移动所有旧目录」：残留（目标已有同名=重复）→ 旧目录整体进游戏根垃圾桶（可恢复）
-      const allDup = rest.every((n) => {
+      // 2026-12-01 修：必须要求 rest 非空。`[].every(...)` 恒为 true，
+      //   于是「旧目录已经完全搬空」也被判成「全重复」→ 空目录照样被 rename 进 .trash，
+      //   每次整理都留下一个纯空壳的 .trash/<分类>/ 层级（实测 11-29 03:21 星穹 .trash/角色
+      //   为 0 文件 / 7 个空目录）。空目录没有任何恢复价值，直接删掉即可。
+      const allDup = rest.length > 0 && rest.every((n) => {
         try { return fs.existsSync(path.join(dst, n)) && fs.statSync(path.join(src, n)).size === fs.statSync(path.join(dst, n)).size; } catch (_) { return false; }
       });
-      if (allDup) {
+      if (rest.length === 0) {
+        // 搬空的旧目录：直接移除（含 @eaDir 残留），不进垃圾桶
+        try { fs.rmSync(src, { recursive: true, force: true }); } catch (_) {}
+      } else if (allDup) {
         const trashDir = trashRoot || path.join(path.dirname(dst), ".trash");
         try {
           fs.mkdirSync(trashDir, { recursive: true });
