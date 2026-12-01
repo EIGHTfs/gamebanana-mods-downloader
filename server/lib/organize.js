@@ -148,11 +148,15 @@ function organizeDir(modDir, trashDir, modId, relDir) {
 
   let ents = [];
   try { ents = fs.readdirSync(modDir, { withFileTypes: true }); } catch (_) { return { moved: [], kept: [], error: "读取目录失败" }; }
-  fs.mkdirSync(trashDir, { recursive: true });
+  // 2026-12-02 修：原来这里无条件 mkdirSync(trashDir) + mkdirSync(trashDir/relDir)。
+  //   本函数每个 mod 下载完就调一次，而 relDir = 相对游戏根的完整路径
+  //   （如「角色/Keqing – 刻晴/[作者] mod名」）⇒ 每下载一个 mod 就在 .trash 里
+  //   建出一条完整的空目录树。搬文件分支停用后尤其明显：只留空壳、零文件。
+  //   实测 2026-12-02 07:28 原神下载 14 个 mod 后，.trash 里出现 30 个空目录。
+  //   现在改为「确实要搬文件时才建目标目录」（见下方 ③ 分支的 mkdir）。
   const moved = [];
   const kept = [];
   const curModId = String(modId || obj.modId || "").trim();
-  if (relDir) { try { fs.mkdirSync(path.join(trashDir, relDir), { recursive: true }); } catch (_) {} }
   for (const e of ents) {
     if (!e.isFile()) continue; // 只处理文件（子目录由各自 HTML 管理，不整夹移动）
     const name = e.name;
@@ -185,6 +189,8 @@ function organizeDir(modDir, trashDir, modId, relDir) {
     // const src = path.join(modDir, name);
     // // 2026-08-26：垃圾桶保留来源目录结构（trashDir/<relDir>/<文件名>）
     // const baseTrashDir = relDir ? path.join(trashDir, relDir) : trashDir;
+    // // 恢复时必须在此处建目标目录（不能提到循环外预建，否则又会产生空 .trash 树）
+    // fs.mkdirSync(baseTrashDir, { recursive: true });
     // let dst = path.join(baseTrashDir, name);
     // if (fs.existsSync(dst)) dst = path.join(baseTrashDir, `auto-整理-${Date.now()}-${name}`);
     // try {
