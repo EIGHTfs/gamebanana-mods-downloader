@@ -12,6 +12,41 @@ const { cleanCookie } = require("../http/http-utils.js");
 
 const API_BASE = "https://gamebanana.com/apiv11/Mod";
 
+// ---------- 请求限速（2026-12-17）----------
+// 所有 GB API 请求共用一个最小间隔门：相邻两次请求至少隔 MIN_INTERVAL_MS。
+// 背景：关键词搜索是「变体 × 12 页」的紧循环（最多 36 次连发、零间隔），角色分类最多
+//   10 页连发；按时间搜索虽有 1s 页间隔，但与其他入口并发时仍会叠加成高频请求。
+//   高频请求既可能触发站点风控，也会让登录凭证更快失效。
+// 用串行排队（gateChain）而非简单的时间戳判断：并发请求也要按顺序间隔发出，
+//   否则多个任务同时启动时会一齐穿过门，等于没限。
+// 间隔可用环境变量 GB_MIN_INTERVAL_MS 覆盖（毫秒，≥0；设 0 即关闭限速）。
+const DEFAULT_MIN_INTERVAL_MS = 1000;
+const MIN_INTERVAL_MS = (() => {
+  const raw = Number(process.env.GB_MIN_INTERVAL_MS);
+  return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_MIN_INTERVAL_MS;
+})();
+let lastRequestAt = 0;
+let gateChain = Promise.resolve();
+
+async function waitForRequestGate() {
+  if (MIN_INTERVAL_MS <= 0) return;
+  // 先接住上一位的排队，再挂上自己这一位 —— 保证严格串行
+  const previous = gateChain;
+  let release;
+  gateChain = new Promise((resolve) => { release = resolve; });
+  await previous;
+  try {
+    const elapsed = Date.now() - lastRequestAt;
+    if (elapsed < MIN_INTERVAL_MS) {
+      await new Promise((resolve) => setTimeout(resolve, MIN_INTERVAL_MS - elapsed));
+    }
+    lastRequestAt = Date.now();
+  } finally {
+    // 无论成败都要放行，否则后续请求会永久卡在队列里
+    release();
+  }
+}
+
 // ---------- HTTP 工具 ----------
 // GameBanana 登录 cookie（config.json 的 gbCookie），附加到请求头
 // bug#6 兜底：即使存的是脏值（组合文本/JSON 串）也 unwrap 成纯串
@@ -26,6 +61,8 @@ async function fetchJson(url, opts = {}, retries = 3) {
 
 // 2026-09-01 带响应头的 fetch（解析 Set-Cookie 拿 rmc 过期时间等）。返回 { json, setCookies: [] }。
 async function fetchJsonHeaders(url, opts = {}, retries = 3) {
+  // 过限速门：一次调用只过一次；重试之间沿用下面自带的指数退避（本就 ≥1.2s）
+  await waitForRequestGate();
   // 2026-09-01 UA 改为读 config 的 gbUserAgent（默认 Edge）——GameBanana 会话绑定登录浏览器 UA，
   // 用普通 Chrome UA 会被判定为未登录；此 UA 同时用于登录检测与 NSFW 下载。
   const configUa = String(cfg.readConfig().gbUserAgent || "").trim();
