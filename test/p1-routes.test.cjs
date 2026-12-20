@@ -29,10 +29,10 @@ const EXPECT = {
   browse: { pub: [], authed: ["GET /api/browse", "GET /api/image"] },
   data: { pub: [], authed: ["GET /api/data/export", "POST /api/data/import"] },
   merge: { pub: [], authed: ["POST /api/merge-roles", "POST /api/cleanup-empty-dirs"] },
-  "auto-update": { pub: [], authed: ["GET /api/auto-update/status", "POST /api/auto-update/config", "POST /api/auto-update/check", "POST /api/auto-update/restart"] }
+  "auto-update": { pub: [], authed: ["GET /api/auto-update/status", "POST /api/auto-update/config", "POST /api/auto-update/check", "POST /api/auto-update/apply", "POST /api/auto-update/restart"] }
 };
 
-loggedTest(log, "11 个路由文件注册清单与拆分前一致（共 61 条）", async () => {
+loggedTest(log, "11 个路由文件注册清单与拆分前一致（共 62 条）", async () => {
   let total = 0;
   for (const [file, exp] of Object.entries(EXPECT)) {
     const got = collect(file);
@@ -40,7 +40,7 @@ loggedTest(log, "11 个路由文件注册清单与拆分前一致（共 61 条�
     assert.deepEqual(got.authed.slice().sort(), exp.authed.slice().sort(), file + " authed 路由不一致");
     total += got.pub.length + got.authed.length;
   }
-  assert.equal(total, 61);
+  assert.equal(total, 62);
   log.info("共 " + total + " 条路由注册（拆分前 51 条一条未丢；新增含 /api/io 与 /api/task/items|done 分页）");
 });
 
