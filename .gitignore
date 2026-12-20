@@ -5,6 +5,7 @@ json/download_task.json
 json/search_cache.json
 json/search_task.json
 server/config.json
+server/update/auto-update-config.json
 server/*.log
 test/logs/
 server/sessions.json

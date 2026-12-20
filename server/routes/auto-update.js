@@ -1,90 +1,10 @@
-// ============================================================
-// 路由：自动更新（/api/auto-update）——框架层·通用
-// 2026-09-06 新增：服务端代码自动更新 + 优雅重启
-// 2026-09-16 通用化：无项目特有内容，注入 api.autoUpdate 即可用
-// ============================================================
+// 自动更新路由（表式）：统一实现已收到 server/update/routes-auto-update.js（闭包式 register(api)），
+// 本文件用 routes-adapter 转成 createRoute 表；三项目共用同一份逻辑。
 "use strict";
 
-const { createRoute, sendJson, readBody } = require("../core/index.js");
-const cfg = require("../config");
-const autoUpdate = require("../lib/auto-update");
+const { tableFromRegister } = require("../route/routes-adapter.js");
+const routesAutoUpdate = require("../update/routes-auto-update.js");
+const autoUpdate = require("../update");
+const { sendJson, readBody } = require("../core/index.js");
 
-module.exports = createRoute({
-
-
-  // GET /api/auto-update/status
-  "GET /api/auto-update/status": (req, res) => {
-    const cfgNow = cfg.readConfig();
-    const status = autoUpdate.getStatus();
-    // githubToken 仅存配置文件手改，不回传前端（脱敏为空串）
-    const config = Object.assign({}, cfgNow.autoUpdate || {});
-    delete config.githubToken;
-    return sendJson(res, {
-      ok: true,
-      config: config,
-      status: status
-    }, 200);
-  },
-
-  // POST /api/auto-update/config
-  // { enabled, mode, interval } —— github 模式的仓库/分支/Token 不在前端设置，
-  // 只存 config 手改；本端点不接收也不覆盖这三个字段。
-  "POST /api/auto-update/config": async (req, res) => {
-    const body = await readBody(req);
-    const cfgNow = cfg.readConfig();
-    const cur = cfgNow.autoUpdate || {};
-
-    const next = {
-      enabled: body.enabled !== undefined ? !!body.enabled : cur.enabled,
-      mode: body.mode || cur.mode || "watch",
-      interval: body.interval ? parseInt(body.interval, 10) : (cur.interval || 300)
-    };
-    // github 模式字段仅从配置文件继承（前端不提交，也不允许通过 body 覆盖）
-    for (const k of ["githubRepo", "githubBranch", "githubToken"]) {
-      if (cur[k] !== undefined) next[k] = cur[k];
-    }
-
-    cfgNow.autoUpdate = next;
-    cfg.writeConfig(cfgNow);
-
-    // 重新启停监控
-    autoUpdate.stop();
-    autoUpdate.start(next, async () => {
-      // 重启回调：保存当前任务状态（已 pause 的任务下次启动自动恢复）
-      console.log("[auto-update] 重启回调：任务状态已保存");
-    }, (msg) => {
-      console.log("[auto-update] " + msg);
-    });
-
-    return sendJson(res, { ok: true, autoUpdate: next }, 200);
-  },
-
-  // POST /api/auto-update/check
-  // 手动触发一次 github 模式检查（不等定时轮询），等待完成后返回检查结果
-  "POST /api/auto-update/check": async (req, res) => {
-    const cfgNow = cfg.readConfig();
-    const au = cfgNow.autoUpdate || {};
-    if (!au.enabled || au.mode !== "github") {
-      return sendJson(res, { ok: false, error: "仅 github 模式支持手动检查" }, 400);
-    }
-    const before = autoUpdate.getStatus().lastCheck || null;
-    autoUpdate.checkGitHubUpdate(au);
-    // 轮询等待检查完成（网络/下载/应用最长约 10 秒），完成后把结果回给前端
-    let result = null;
-    for (let i = 0; i < 50; i++) {
-      await new Promise((r) => setTimeout(r, 200));
-      const now = autoUpdate.getStatus().lastCheck || null;
-      if (now && now !== before && now.time !== (before && before.time)) { result = now; break; }
-      // 若进程已重启（lastCheck 内存态清空），退出等待
-      if (autoUpdate.getStatus().restarting && now === null) break;
-    }
-    return sendJson(res, { ok: true, check: result }, 200);
-  },
-
-  // POST /api/auto-update/restart
-  // 手动触发重启（不依赖文件变更检测）
-  "POST /api/auto-update/restart": async (req, res) => {
-    autoUpdate.scheduleRestart();
-    return sendJson(res, { ok: true, message: "2 秒后重启" }, 200);
-  },
-});
+module.exports = tableFromRegister(routesAutoUpdate, { sendJson, readBody, autoUpdate });

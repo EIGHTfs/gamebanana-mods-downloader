@@ -15,7 +15,7 @@ const os = require("os");
 const { execFileSync } = require("child_process");
 
 require("../server/lib/cjs-bootstrap.cjs"); // 加载即劫持：项目根 .js 强制 CJS
-const au = require("../server/lib/auto-update.js");
+const au = require("../server/update/index.js");
 
 const REPO = process.env.AUTO_UPDATE_TEST_REPO || "EIGHTfs/gamebanana-mods-downloader";
 const BRANCH = process.env.AUTO_UPDATE_TEST_BRANCH || "main";
@@ -45,7 +45,7 @@ section("1. isExcluded 排除规则");
   ];
   for (const p of MUST_EXCLUDE) ok("排除 " + p, au.isExcluded(p) === true);
   const MUST_PASS = [
-    "server/app.js", "server/lib/auto-update.js", "server/routes/auto-update.js",
+    "server/app.js", "server/update/index.js", "server/update/routes-auto-update.js",
     "server/config.js", "server/public/index.html", "server/public/app.js",
     "scripts/gen-mapping.js", "crx/extension/content.js",
     "mapping/Genshin Impact.json", "json/role/Genshin Impact.json",

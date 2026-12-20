@@ -7,6 +7,5 @@
   "restoreOnly": { "type": "boolean", "default": false },
   "autoOrganize": { "type": "boolean", "default": false },
   "defaultDownloadPath": { "type": "string", "default": "" },
-  "downloadToggles": { "type": "object", "default": { "files": true, "images": true } },
-  "autoUpdate": { "type": "object", "default": { "enabled": false, "mode": "watch", "interval": 300 } }
+  "downloadToggles": { "type": "object", "default": { "files": true, "images": true } }
 }

@@ -9,7 +9,7 @@ const os = require("os");
 const path = require("path");
 
 const log = makeLog("auto-update-github");
-const au = require("../server/lib/auto-update.js");
+const au = require("../server/update/index.js");
 
 // ---------- 1) isExcluded 排除规则 ----------
 loggedTest(log, "isExcluded: 运行态/敏感路径必须排除", () => {
@@ -46,7 +46,8 @@ loggedTest(log, "isExcluded: 运行态/敏感路径必须排除", () => {
 loggedTest(log, "isExcluded: 代码/资源路径必须放行", () => {
   const MUST_PASS = [
     "server/app.js",
-    "server/lib/auto-update.js",
+    "server/update/index.js",
+    "server/update/routes-auto-update.js",
     "server/routes/auto-update.js",
     "server/config.js",
     "server/public/index.html",

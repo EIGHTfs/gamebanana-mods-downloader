@@ -18,7 +18,8 @@ const cfg = require("./config");
 const downloader = require("./lib/downloader");
 const search = require("./lib/search");
 const hashIndex = require("./lib/hash-index");
-const autoUpdate = require("./lib/auto-update");
+const autoUpdate = require("./update");
+const { readAutoUpdateConfig } = require("./update/auto-update-config.js");
 
 appLog.install();
 
@@ -180,8 +181,8 @@ async function main() {
       } catch (e) {
         console.log("[hash-index] 加载失败: " + (e && e.message));
       }
-      // 自动更新：监控代码变更 → 防抖重启（watch/git/github 三模式）
-      autoUpdate.start(cfg.readConfig().autoUpdate || { enabled: false }, async () => {
+      // 自动更新：监控代码变更 → 防抖重启（watch/git/github 三模式，配置在独立 auto-update-config.json）
+      autoUpdate.start(readAutoUpdateConfig(), async () => {
         console.log("[auto-update] 重启回调：任务状态已保存");
       }, () => { /* auto-update 内部已打印 */ });
 
