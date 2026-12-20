@@ -1988,8 +1988,6 @@ function bindMerge() {
   $("#mmEmptyBtn").addEventListener("click", emptyDirsPreview);
   $("#mmEmptyGoBtn").addEventListener("click", emptyDirsRun);
   bindMergeMapping();
-  // 自动更新卡片：公共模块（blueprint/auto-update-card.js；HTML 走 @frag:auto-update-card）
-  if (window.AutoUpdateCard) window.AutoUpdateCard.mount();
 }
 
 /** 映射管理：手动添加映射（游戏/仓库/角色级联选择） */
