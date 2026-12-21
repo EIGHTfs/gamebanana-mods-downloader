@@ -1,10 +1,4949 @@
 {
   "formatVersion": 1,
-  "description": "GameBanana HTTP API 契约 —— 字段名/类型/可空/隐含语义只在这里定义，不要在注释和文档里各写一遍。test/api-contract.test.cjs 用真实 handler 响应校验本文件（真实响应键 ⊆ 契约键集合、required 都在、类型/可空匹配）。改端点字段必须同批改这里，门禁会红。",
+  "description": "GameBanana Mods Downloader HTTP API 契约 —— 覆盖 server/routes/*.js 全部 62 条已注册路由。字段名/类型/可空/隐含语义只在这里定义；test/api-contract.test.cjs 用真实路由 handler 挨个打一遍并校验（响应键 ⊆ 契约键、required 都在、类型/枚举/可空匹配；声明过的端点必须全部被实际打到）。改字段必须同批改契约，门禁会红。",
   "schema": {
-    "note": "JSON Schema 子集：type（string|number|boolean|object|array|null）、properties、required（字段名数组）、items、enum、$ref（#/$defs/<名>）、nullable:true（允许 null）。对象默认闭集（additionalProperties 缺省 false）：真实响应里出现契约未声明的键，门禁判失败；确实开放的对象显式写 additionalProperties: true 并在 description 说明为什么。",
-    "statusCodes": "responses 的键是 HTTP 状态码（\"200\"、\"400\"…）。"
+    "note": "JSON Schema 子集：type（string|number|boolean|object|array|null，可为数组）、properties、required（字段名数组）、items、enum、$ref（#/$defs/<名>）、nullable:true（允许 null）、additionalProperties（缺省 false=闭集；true 或子 schema=开放/字典）。对象默认闭集：真实响应里出现未声明的键门禁判失败；确实开放的字典/内部对象显式写 additionalProperties 并在 description 说明。",
+    "statusCodes": "responses 的键是 HTTP 状态码字符串；门禁只校验实际观察到的状态码必须已声明且响应体符合对应结构；端点级 auth=public|login。"
   },
-  "$defs": {},
-  "endpoints": {}
+  "$defs": {
+    "CredInfo": {
+      "type": "object",
+      "description": "GameBananaCookie 的元数据（只回统计量，绝不回传 Cookie 明文）：cookieChars 字符数（原始整串 trim 后长度）、cookieItems 以分号切出的项数、hasSess 是否含 sess= 项、hasRmc 是否含 rmc= 项。",
+      "required": [
+        "cookieChars",
+        "cookieItems",
+        "hasSess",
+        "hasRmc"
+      ],
+      "properties": {
+        "cookieChars": {
+          "type": "number",
+          "description": "Cookie 整串字符数（不是单个值长度）"
+        },
+        "cookieItems": {
+          "type": "number",
+          "description": "分号切分后的 Cookie 项数"
+        },
+        "hasSess": {
+          "type": "boolean",
+          "description": "是否含 sess= 项（sess 才是登录票据；rmc 只是记住设备）"
+        },
+        "hasRmc": {
+          "type": "boolean",
+          "description": "是否含 rmc= 项（记住设备标记）"
+        }
+      }
+    },
+    "DownloadToggles": {
+      "type": "object",
+      "description": "下载内容开关：只认 files/images 两个布尔；缺省或非 false 视为 true（旧 config 缺字段时行为不变：全下）。",
+      "required": [
+        "files",
+        "images"
+      ],
+      "properties": {
+        "files": {
+          "type": "boolean",
+          "description": "是否下载压缩包/文件（false 才关闭）"
+        },
+        "images": {
+          "type": "boolean",
+          "description": "是否下载预览图与 gif（false 才关闭）"
+        }
+      }
+    },
+    "PublicSettings": {
+      "type": "object",
+      "description": "脱敏后的站点配置（GET/POST /api/settings 的 settings 字段）。**不含** passwordHash/passwordSalt/GameBananaCookie 明文；hasGameBananaCookie 只表示是否已配置 Cookie 明文。",
+      "required": [
+        "port",
+        "GameBananaUserAgent",
+        "sessionHours",
+        "sessionRememberHours",
+        "downloadConcurrency",
+        "restoreOnly",
+        "autoOrganize",
+        "defaultDownloadPath",
+        "downloadToggles",
+        "taskListRemoval",
+        "hasGameBananaCookie"
+      ],
+      "properties": {
+        "port": {
+          "type": "number",
+          "description": "HTTP 监听端口（配置文件里的值；实际生效端口以启动参数/请求 socket 为准）"
+        },
+        "GameBananaUserAgent": {
+          "type": "string",
+          "description": "与 GameBananaCookie 成对保存的浏览器 UA；GameBanana 会话绑定登录浏览器 UA，改 UA 会让现有 Cookie 失效"
+        },
+        "sessionHours": {
+          "type": "number",
+          "description": "不勾选「记住此设备」时的会话时长（小时，默认 72）"
+        },
+        "sessionRememberHours": {
+          "type": "number",
+          "description": "勾选「记住此设备」时的会话时长（小时，默认 720 = 30 天）"
+        },
+        "downloadConcurrency": {
+          "type": "number",
+          "description": "下载并发数（1..32，默认 4）"
+        },
+        "restoreOnly": {
+          "type": "boolean",
+          "description": "找回模式：不实际下载，只归位/找回/生成 HTML"
+        },
+        "autoOrganize": {
+          "type": "boolean",
+          "description": "自动整理开关（把外部文件移出；默认 false）"
+        },
+        "defaultDownloadPath": {
+          "type": "string",
+          "description": "默认下载位置：未配置 downloadPath 的游戏落到 <默认位置>/<游戏名>；空串=未设置"
+        },
+        "downloadToggles": {
+          "$ref": "#/$defs/DownloadToggles"
+        },
+        "taskListRemoval": {
+          "type": "string",
+          "description": "进度列表移除方式：group=该 mod 整组完成后才一起移除（默认）；file=每个文件完成即移除",
+          "enum": [
+            "group",
+            "file"
+          ]
+        },
+        "hasGameBananaCookie": {
+          "type": "boolean",
+          "description": "是否已保存非空 GameBananaCookie（只回布尔，不回明文）"
+        }
+      }
+    },
+    "GameEntry": {
+      "type": "object",
+      "description": "json/gamebanana.com.json 里单个游戏的配置（键是 GameBanana 英文游戏名）：id=GameBanana 游戏 id、cn=中文显示名、downloadPath=该游戏下载根目录。",
+      "required": [
+        "id",
+        "cn",
+        "downloadPath"
+      ],
+      "properties": {
+        "id": {
+          "type": "number",
+          "description": "GameBanana 游戏 id（用于官方 apiv11/13 接口；不是本机序号）"
+        },
+        "cn": {
+          "type": "string",
+          "description": "中文显示名（设置页下拉显示为「中文名（英文名）」）"
+        },
+        "downloadPath": {
+          "type": "string",
+          "description": "该游戏下载根目录（空串表示未配置，走 defaultDownloadPath 回退）"
+        }
+      }
+    },
+    "MappingFile": {
+      "type": "object",
+      "description": "mapping/<游戏名>.json 的内容：warehouses=香蕉网根分类到本地仓库目录的映射；roles=英文角色名→中文名；variants=中文名→变体数组（旧格式可能是单个英文字符串）。用户可手工增删键，当前已知键如下。",
+      "properties": {
+        "warehouses": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "根分类名（小写）→ 本地目录/子目录映射"
+        },
+        "roles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "英文角色名 → 中文名"
+        },
+        "variants": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "旧规范=英文字符串；新规范=变体字符串数组"
+          },
+          "description": "中文名 → 搜索/文件夹合并用的别名集合"
+        }
+      }
+    },
+    "ModListItem": {
+      "type": "object",
+      "description": "搜索结果里的单项（keyword-search / role-mods / search 任务共用）。**dateAdded/dateModified/dateUpdated 恒为 0 占位**，真实日期不在这里返回；modId 来自 GameBanana _idRow（数字）。",
+      "required": [
+        "modId",
+        "name",
+        "author",
+        "profileUrl",
+        "game",
+        "isNsfw",
+        "dateAdded",
+        "dateModified",
+        "dateUpdated"
+      ],
+      "properties": {
+        "modId": {
+          "type": "number",
+          "description": "GameBanana mod id"
+        },
+        "name": {
+          "type": "string",
+          "description": "mod 标题"
+        },
+        "author": {
+          "type": "string",
+          "description": "作者名（可能空串）"
+        },
+        "profileUrl": {
+          "type": "string",
+          "description": "mod 页面 URL"
+        },
+        "game": {
+          "type": "string",
+          "description": "所属游戏名（请求里传的游戏名）"
+        },
+        "isNsfw": {
+          "type": "boolean",
+          "description": "是否 NSFW"
+        },
+        "dateAdded": {
+          "type": "number",
+          "description": "占位恒 0"
+        },
+        "dateModified": {
+          "type": "number",
+          "description": "占位恒 0"
+        },
+        "dateUpdated": {
+          "type": "number",
+          "description": "占位恒 0"
+        }
+      }
+    },
+    "SearchRecord": {
+      "type": "object",
+      "description": "search_cache.json 里的一条搜索记录（导入/保存经规范化后 modId 为字符串；直接落盘搜索任务结果时可能保留 GameBanana 数字 id）。",
+      "required": [
+        "modId",
+        "name",
+        "author",
+        "game",
+        "profileUrl",
+        "dateAdded",
+        "dateModified",
+        "dateUpdated",
+        "isNsfw"
+      ],
+      "properties": {
+        "modId": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "mod id（规范化后是字符串）"
+        },
+        "name": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "game": {
+          "type": "string"
+        },
+        "profileUrl": {
+          "type": "string"
+        },
+        "dateAdded": {
+          "type": "number"
+        },
+        "dateModified": {
+          "type": "number"
+        },
+        "dateUpdated": {
+          "type": "number"
+        },
+        "isNsfw": {
+          "type": "boolean"
+        }
+      }
+    },
+    "SearchCache": {
+      "type": "object",
+      "description": "json/search_cache.json 的缓存对象。importedAt 只在手动导入后出现；count/updatedAt 视写入路径可选。",
+      "required": [
+        "results",
+        "startDate",
+        "endDate",
+        "contentFilter",
+        "queryTime"
+      ],
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchRecord"
+          },
+          "description": "搜索记录数组"
+        },
+        "startDate": {
+          "type": "string",
+          "description": "搜索起始日期 YYYY-MM-DD（可能空串）"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "搜索结束日期 YYYY-MM-DD（可能空串）"
+        },
+        "contentFilter": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "内容过滤：normal / nsfw 的数组"
+        },
+        "queryTime": {
+          "type": "number",
+          "description": "时间戳 ms"
+        },
+        "importedAt": {
+          "type": "number",
+          "description": "最近一次手动导入的时间戳 ms（导入后才有）"
+        },
+        "count": {
+          "type": "number",
+          "description": "导出/元信息里可选的条数"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "更新时间戳 ms（可选）"
+        }
+      }
+    },
+    "SearchTask": {
+      "type": "object",
+      "description": "按时间搜索的后台任务对象（内存态；GET /api/search-status 返回）。status=running 时前端轮询；results 里 modId 来自 GameBanana 数字 id。",
+      "required": [
+        "status",
+        "games",
+        "gameIndex",
+        "gameId",
+        "page",
+        "startDate",
+        "endDate",
+        "contentFilter",
+        "startTs",
+        "endTs",
+        "results",
+        "skippedGames",
+        "message",
+        "startedAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "running / done / error",
+          "enum": [
+            "running",
+            "done",
+            "error"
+          ]
+        },
+        "games": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "要搜索的游戏名列表（缺 gameId 的会被跳过）"
+        },
+        "gameIndex": {
+          "type": "number",
+          "description": "当前处理到第几个游戏"
+        },
+        "gameId": {
+          "type": "number",
+          "description": "当前游戏的 GameBanana id（0=未定位）"
+        },
+        "page": {
+          "type": "number",
+          "description": "当前游戏翻到第几页（1 起）"
+        },
+        "startDate": {
+          "type": "string",
+          "description": "解析后的起始日期 YYYY-MM-DD"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "解析后的结束日期 YYYY-MM-DD"
+        },
+        "contentFilter": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "内容过滤 normal/nsfw"
+        },
+        "startTs": {
+          "type": "number",
+          "description": "起始时间戳（秒）"
+        },
+        "endTs": {
+          "type": "number",
+          "description": "结束时间戳（秒，次日 0 点）"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModListItem"
+          },
+          "description": "已命中的记录"
+        },
+        "skippedGames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "找不到 gameId 被跳过的游戏名"
+        },
+        "message": {
+          "type": "string",
+          "description": "进度/结果文案"
+        },
+        "startedAt": {
+          "type": "number",
+          "description": "开始时间戳 ms"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "更新时间戳 ms"
+        },
+        "abortCtl": {
+          "type": "object",
+          "additionalProperties": true,
+          "nullable": true,
+          "description": "运行中用于中断在途请求的 AbortController（JSON 序列化后通常为空对象；非契约消费字段）"
+        }
+      }
+    },
+    "ActiveItem": {
+      "type": "object",
+      "description": "正在下载的活跃项（任务摘要 activeItems/currentItem 的元素）。received/total 是当前文件已收/总字节，speed 由后端按 0.5s 窗口估算。",
+      "required": [
+        "key",
+        "idx",
+        "name",
+        "modName",
+        "received",
+        "total"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "去重键（path || url || idxN）"
+        },
+        "idx": {
+          "type": "number",
+          "description": "在 task.items 里的下标"
+        },
+        "name": {
+          "type": "string",
+          "description": "显示名（displayName || path || url）"
+        },
+        "modName": {
+          "type": "string",
+          "description": "所属 mod 名"
+        },
+        "type": {
+          "type": "string",
+          "description": "条目类型（image/file/error/skipped）"
+        },
+        "received": {
+          "type": "number",
+          "description": "已接收字节"
+        },
+        "total": {
+          "type": "number",
+          "description": "总字节（未知时为 0）"
+        },
+        "speed": {
+          "type": "number",
+          "description": "瞬时速度（字节/秒，至少采样一次后才出现）"
+        },
+        "_spT": {
+          "type": "number",
+          "description": "内部：上次速度采样时间戳 ms"
+        },
+        "_spLast": {
+          "type": "number",
+          "description": "内部：上次采样时的 received"
+        }
+      }
+    },
+    "TaskSummary": {
+      "type": "object",
+      "description": "任务摘要（GET /api/task 的 task、启动/导入接口返回的 task）。**不含** items/resultsMap/results/pendingMods（列表请用 /api/task/items 或 /api/task/done 分页拉），itemsIncluded 恒 false。计数来自 resultsMap：okCount=ok:true 且未 skipped；skippedCount=skipped；failCount=ok:false 且非 GameBananaUnavailable；GameBananaUnavailableCount=源站 CDN 不可用的失败（单列、不计入 failCount）。",
+      "required": [
+        "status",
+        "buildIndex",
+        "currentIndex",
+        "doneCount",
+        "currentItem",
+        "activeItems",
+        "preparingItem",
+        "concurrency",
+        "message",
+        "startedAt",
+        "updatedAt",
+        "abort",
+        "pause",
+        "totalSpeed",
+        "itemsTotal",
+        "okCount",
+        "skippedCount",
+        "failCount",
+        "GameBananaUnavailableCount",
+        "pendingModsCount",
+        "itemsIncluded"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "任务状态：preparing/running/paused/done/stopped",
+          "enum": [
+            "preparing",
+            "running",
+            "paused",
+            "done",
+            "stopped"
+          ]
+        },
+        "buildIndex": {
+          "type": "number",
+          "description": "已处理（解析+构建）的 pendingMods 数"
+        },
+        "currentIndex": {
+          "type": "number",
+          "description": "旧兼容字段（当前处理下标）"
+        },
+        "doneCount": {
+          "type": "number",
+          "description": "resultsMap 里的原始条数（含跳过；不一定等于 okCount）"
+        },
+        "currentItem": {
+          "$ref": "#/$defs/ActiveItem",
+          "nullable": true
+        },
+        "activeItems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActiveItem"
+          },
+          "description": "正在下载的活跃项"
+        },
+        "preparingItem": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "description": "固定 preparing",
+              "enum": [
+                "preparing"
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "type"
+          ],
+          "nullable": true
+        },
+        "concurrency": {
+          "type": "number",
+          "description": "当前并发数"
+        },
+        "message": {
+          "type": "string",
+          "description": "当前状态文案"
+        },
+        "startedAt": {
+          "type": "number",
+          "description": "任务开始时间戳 ms"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "最近更新时间戳 ms"
+        },
+        "abort": {
+          "type": "boolean",
+          "description": "已请求终止"
+        },
+        "pause": {
+          "type": "boolean",
+          "description": "已请求暂停"
+        },
+        "totalSpeed": {
+          "type": "number",
+          "description": "所有活跃项 speed 之和（字节/秒）"
+        },
+        "itemsTotal": {
+          "type": "number",
+          "description": "已构建的下载项总数（task.items.length）"
+        },
+        "okCount": {
+          "type": "number",
+          "description": "成功项数（不含 skipped）"
+        },
+        "skippedCount": {
+          "type": "number",
+          "description": "跳过项数"
+        },
+        "failCount": {
+          "type": "number",
+          "description": "失败项数（不含 GameBanana 侧不可用）"
+        },
+        "GameBananaUnavailableCount": {
+          "type": "number",
+          "description": "GameBanana 侧 CDN 不可用的失败项数"
+        },
+        "pendingModsCount": {
+          "type": "number",
+          "description": "待解析的 mod 数"
+        },
+        "itemsIncluded": {
+          "type": "boolean",
+          "description": "固定 false —— 摘要不带 items",
+          "enum": [
+            false
+          ]
+        },
+        "doneAt": {
+          "type": "number",
+          "description": "完成时间戳 ms（写盘后可能出现）"
+        },
+        "error": {
+          "type": "string",
+          "description": "任务级错误信息（出现时才有）"
+        },
+        "waitingAppend": {
+          "type": "boolean",
+          "description": "内部：生产者等待追加（运行态可能出现）"
+        }
+      }
+    },
+    "TaskItem": {
+      "type": "object",
+      "description": "任务下载项（task.items 元素）。image=预览图/gif，file=压缩包，skipped=已跳过（不可达图床 gif / 去重跳过 / 无根目录），error=mod 解析失败（无 path）。_hash/_size/_skip 为后端内部字段，会随任务 JSON 一起序列化。",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "image / file / skipped / error",
+          "enum": [
+            "image",
+            "file",
+            "skipped",
+            "error"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "description": "源文件 URL（error 项可能是 mod 页 URL 或空串）"
+        },
+        "path": {
+          "type": "string",
+          "description": "目标文件绝对路径（error/skipped 可能为空串）"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "显示名"
+        },
+        "targetDir": {
+          "type": "string",
+          "description": "所属 mod 的目标目录（整组筛选/移除的键）"
+        },
+        "modId": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "所属 mod id"
+        },
+        "modName": {
+          "type": "string",
+          "description": "所属 mod 名"
+        },
+        "modUrl": {
+          "type": "string",
+          "description": "所属 mod 页面 URL"
+        },
+        "author": {
+          "type": "string",
+          "description": "作者"
+        },
+        "game": {
+          "type": "string",
+          "description": "游戏名"
+        },
+        "size": {
+          "type": "number",
+          "description": "文件大小（已知时）"
+        },
+        "isGif": {
+          "type": "boolean",
+          "description": "是否 gif（走图片下载逻辑，失败自动跳过）"
+        },
+        "skipReason": {
+          "type": "string",
+          "description": "跳过原因"
+        },
+        "GameBananaMd5": {
+          "type": "string",
+          "description": "HTML 索引记录的 GameBanana 侧 md5（不是本地文件 md5）"
+        },
+        "buildError": {
+          "type": "string",
+          "description": "error 项的解析/构建失败原因"
+        },
+        "_skip": {
+          "type": "boolean",
+          "description": "内部：旧错误项已重新入队，标记跳过避免重复显示"
+        },
+        "_hash": {
+          "type": "string",
+          "description": "内部：下载完成后的本地文件 md5"
+        },
+        "_size": {
+          "type": "number",
+          "description": "内部：下载完成后的文件字节数"
+        }
+      }
+    },
+    "TaskResult": {
+      "type": "object",
+      "description": "单个下载项的执行结果（task.resultsMap[idx]）。成功成功项 {path, ok:true, size, hash, item}；跳过项带 skipped:true + skipReason；失败项 ok:false + error，源站 CDN 不可用时另有 GameBananaUnavailable:true。",
+      "required": [
+        "path",
+        "ok"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "目标文件路径（可能空串）"
+        },
+        "ok": {
+          "type": "boolean",
+          "description": "成功（skipped 也 ok:true）"
+        },
+        "skipped": {
+          "type": "boolean",
+          "description": "标记为跳过"
+        },
+        "skipReason": {
+          "type": "string",
+          "description": "跳过原因"
+        },
+        "exists": {
+          "type": "boolean",
+          "description": "跳过时附带：文件是否已存在"
+        },
+        "error": {
+          "type": "string",
+          "description": "失败原因"
+        },
+        "GameBananaUnavailable": {
+          "type": "boolean",
+          "description": "失败且属 GameBanana 侧 CDN 不可用（批量重试会跳过）"
+        },
+        "size": {
+          "type": "number",
+          "description": "成功时文件字节数"
+        },
+        "hash": {
+          "type": "string",
+          "description": "成功时本地 md5"
+        },
+        "item": {
+          "$ref": "#/$defs/TaskItem",
+          "description": "成功时附带的原始下载项副本"
+        }
+      }
+    },
+    "TaskItemEntry": {
+      "type": "object",
+      "properties": {
+        "idx": {
+          "type": "number",
+          "description": "在 task.items 里的下标（稀疏数组的空位不会出现）"
+        },
+        "item": {
+          "$ref": "#/$defs/TaskItem"
+        },
+        "result": {
+          "$ref": "#/$defs/TaskResult",
+          "nullable": true
+        }
+      },
+      "required": [
+        "idx",
+        "item",
+        "result"
+      ]
+    },
+    "TaskItemsResponse": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskItemEntry"
+          }
+        },
+        "total": {
+          "type": "number",
+          "description": "筛选后的全量条数（不是本页条数）"
+        },
+        "offset": {
+          "type": "number",
+          "description": "请求的 offset（默认 0）"
+        },
+        "limit": {
+          "type": "number",
+          "description": "分页大小（任务存在时 1..2000 默认 500；任务为 null 时提前返回 0）"
+        },
+        "filter": {
+          "type": "string",
+          "description": "实际采用的筛选：open/done/all/group（无任务时提前返回恒 open）",
+          "enum": [
+            "open",
+            "done",
+            "all",
+            "group"
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "items",
+        "total",
+        "offset",
+        "limit",
+        "filter"
+      ],
+      "description": "GET /api/task/items 与 /api/task/done 的分页响应。**注意**：没有当前任务时 getTaskItems 提前返回 {items:[],total:0,offset:0,limit:0,filter:\"open\"}——即使请求的是 done。"
+    },
+    "ExportTaskItem": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "mod 链接"
+        },
+        "modId": {
+          "type": "string",
+          "description": "从 url 提取的数字 id"
+        },
+        "name": {
+          "type": "string",
+          "description": "mod 名（可能空串）"
+        }
+      },
+      "required": [
+        "url",
+        "modId",
+        "name"
+      ]
+    },
+    "ExportTaskJson": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "type": "string",
+          "description": "固定为 <前缀>-tasks-v1（由 prefix helper prefixed('tasks-v1') 生成）"
+        },
+        "exportedAt": {
+          "type": "string",
+          "description": "ISO 导出时间"
+        },
+        "count": {
+          "type": "number",
+          "description": "tasks 条数"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExportTaskItem"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "exportedAt",
+        "count",
+        "tasks"
+      ],
+      "description": "GET /api/task/export 导出的任务文件（按 modId 去重）。"
+    },
+    "ScanTaskItem": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "mod 链接"
+        },
+        "modId": {
+          "type": "string",
+          "description": "mod id（来自 HTML 索引或 url）"
+        },
+        "name": {
+          "type": "string",
+          "description": "mod 名"
+        },
+        "author": {
+          "type": "string",
+          "description": "作者"
+        },
+        "game": {
+          "type": "string",
+          "description": "游戏名"
+        },
+        "modDir": {
+          "type": "string",
+          "description": "本地 mod 目录绝对路径"
+        },
+        "partFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "残留的 .part 文件名"
+        },
+        "missingFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "HTML 记录但本地缺失的文件名"
+        }
+      },
+      "required": [
+        "url",
+        "modId",
+        "name",
+        "author",
+        "game",
+        "modDir",
+        "partFiles",
+        "missingFiles"
+      ]
+    },
+    "ScanTaskJson": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "type": "string",
+          "description": "固定为 <前缀>-tasks-v1"
+        },
+        "exportedAt": {
+          "type": "string",
+          "description": "ISO 导出时间"
+        },
+        "count": {
+          "type": "number",
+          "description": "tasks 条数"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScanTaskItem"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "exportedAt",
+        "count",
+        "tasks"
+      ],
+      "description": "未完成任务扫描整理出的任务文件；可直接 POST /api/task/import 导入。"
+    },
+    "Character": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "角色名（香蕉网分类名）"
+        },
+        "url": {
+          "type": "string",
+          "description": "该角色的香蕉网分类网址（可能空串表示未采集到）"
+        }
+      },
+      "required": [
+        "name",
+        "url"
+      ]
+    },
+    "SearchCandidate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number",
+          "description": "GameBanana 游戏 id"
+        },
+        "name": {
+          "type": "string",
+          "description": "游戏英文名"
+        },
+        "abbr": {
+          "type": "string",
+          "description": "缩写（可能空串）"
+        },
+        "profileUrl": {
+          "type": "string",
+          "description": "游戏页面 URL"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "abbr",
+        "profileUrl"
+      ]
+    },
+    "RootInfo": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number",
+          "description": "根分类 id"
+        },
+        "name": {
+          "type": "string",
+          "description": "根分类名（如 Skins / Characters）"
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "条目数"
+        },
+        "categoryCount": {
+          "type": "number",
+          "description": "子分类数"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "itemCount",
+        "categoryCount"
+      ]
+    },
+    "GameInfo": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number",
+          "description": "游戏 id"
+        },
+        "name": {
+          "type": "string",
+          "description": "游戏名"
+        },
+        "roots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RootInfo"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "roots"
+      ]
+    },
+    "Warehouse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number",
+          "description": "根分类 id"
+        },
+        "name": {
+          "type": "string",
+          "description": "根分类名"
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "条目数"
+        },
+        "local": {
+          "type": "string",
+          "description": "本地 mapping.warehouses[小写分类名] 的映射值；未映射为 null",
+          "nullable": true
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "itemCount",
+        "local"
+      ]
+    },
+    "HashHitMod": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "mod 名"
+        },
+        "url": {
+          "type": "string",
+          "description": "mod 链接"
+        },
+        "author": {
+          "type": "string",
+          "description": "作者"
+        },
+        "game": {
+          "type": "string",
+          "description": "游戏名"
+        },
+        "modId": {
+          "type": "string",
+          "description": "mod id（字符串）"
+        }
+      },
+      "required": [
+        "name",
+        "url",
+        "author",
+        "game",
+        "modId"
+      ]
+    },
+    "HashHitFile": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "文件名"
+        },
+        "GameBananaMd5": {
+          "type": "string",
+          "description": "HTML 索引记录的 GameBanana 侧 md5"
+        },
+        "hash": {
+          "type": "string",
+          "description": "本次命中的 hash（本地内容 md5 或索引键）"
+        },
+        "kind": {
+          "type": "string",
+          "description": "file / image（默认 file）"
+        }
+      },
+      "required": [
+        "name",
+        "GameBananaMd5",
+        "hash",
+        "kind"
+      ]
+    },
+    "HashSearchResult": {
+      "type": "object",
+      "properties": {
+        "modId": {
+          "type": "string",
+          "description": "mod id"
+        },
+        "modName": {
+          "type": "string",
+          "description": "mod 名"
+        },
+        "author": {
+          "type": "string",
+          "description": "作者"
+        },
+        "game": {
+          "type": "string",
+          "description": "游戏名"
+        },
+        "url": {
+          "type": "string",
+          "description": "mod 链接"
+        },
+        "fileCount": {
+          "type": "number",
+          "description": "该 mod 在 GameBanana 索引里的文件条数"
+        },
+        "hasLocal": {
+          "type": "boolean",
+          "description": "是否任一文件 hash 命中本地表（即本机已有下载）"
+        }
+      },
+      "required": [
+        "modId",
+        "modName",
+        "author",
+        "game",
+        "url",
+        "fileCount",
+        "hasLocal"
+      ]
+    },
+    "HashGameCounts": {
+      "type": "object",
+      "properties": {
+        "GameBanana": {
+          "type": "number"
+        },
+        "local": {
+          "type": "number"
+        },
+        "name": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "GameBanana",
+        "local",
+        "name"
+      ]
+    },
+    "HashIndexStatus": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "running": {
+          "type": "boolean",
+          "description": "是否正在重建"
+        },
+        "lastAt": {
+          "type": "number",
+          "description": "上次重建完成时间戳 ms（未跑过 0）"
+        },
+        "lastMs": {
+          "type": "number",
+          "description": "上次重建耗时 ms"
+        },
+        "error": {
+          "type": "string",
+          "description": "上次重建错误（无则空串）"
+        },
+        "htmlRewritten": {
+          "type": "number",
+          "description": "上次带 html 选项重建时重写的 description.html 数（没跑过 0）"
+        },
+        "htmlFailed": {
+          "type": "number",
+          "description": "上次重写 HTML 失败数"
+        },
+        "md5Filled": {
+          "type": "number",
+          "description": "上次带 md5 选项重建时补算的图片 md5 数"
+        },
+        "GameBanana": {
+          "type": "number",
+          "description": "GameBanana 表条数"
+        },
+        "local": {
+          "type": "number",
+          "description": "本地表条数"
+        },
+        "name": {
+          "type": "number",
+          "description": "名称表条数"
+        },
+        "games": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/HashGameCounts"
+          },
+          "description": "按游戏的三表大小"
+        },
+        "total": {
+          "type": "number",
+          "description": "GameBanana + local 表总条数"
+        },
+        "compacted": {
+          "type": "number",
+          "description": "存储压缩次数（运行中可能累积出现）"
+        }
+      },
+      "required": [
+        "ok",
+        "running",
+        "lastAt",
+        "lastMs",
+        "error",
+        "htmlRewritten",
+        "htmlFailed",
+        "md5Filled",
+        "GameBanana",
+        "local",
+        "name",
+        "games",
+        "total"
+      ]
+    },
+    "AutoUpdateConfig": {
+      "type": "object",
+      "description": "自动更新配置对外形态（独立 server/update/auto-update-config.json）。**githubToken 永不出现在响应里**，只以 hasGithubToken 布尔告知；githubRepo/githubBranch 可能出现但前端不能通过 POST config 修改。",
+      "required": [
+        "enabled",
+        "mode",
+        "interval",
+        "hasGithubToken"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "是否启用自动更新"
+        },
+        "mode": {
+          "type": "string",
+          "description": "模式：watch（文件变更重启）/ git / github",
+          "enum": [
+            "watch",
+            "git",
+            "github"
+          ]
+        },
+        "interval": {
+          "type": "number",
+          "description": "检查间隔秒（github 模式用，默认 300/3600）"
+        },
+        "hasGithubToken": {
+          "type": "boolean",
+          "description": "是否已配置 githubToken（明文不回传）"
+        },
+        "githubRepo": {
+          "type": "string",
+          "description": "GitHub 仓库 owner/repo（仅配置文件里有，前端不提交）"
+        },
+        "githubBranch": {
+          "type": "string",
+          "description": "GitHub 分支（可空，留空探测默认分支）"
+        }
+      }
+    },
+    "LastCheck": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number",
+          "description": "检查时间戳 ms"
+        },
+        "result": {
+          "type": "string",
+          "description": "结果：skip/error/baseline/latest/available/applying/updated 等"
+        },
+        "message": {
+          "type": "string",
+          "description": "人读文案"
+        },
+        "latestSha": {
+          "type": "string",
+          "description": "远端最新提交 sha（出现时）"
+        },
+        "latestCommitDate": {
+          "type": "number",
+          "description": "远端最新提交时间（出现时）"
+        }
+      },
+      "required": [
+        "time",
+        "result",
+        "message"
+      ]
+    },
+    "AutoUpdateStatus": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "当前是否有监控在运行（watcher/git/github interval 任一）"
+        },
+        "mode": {
+          "type": "string",
+          "description": "当前运行模式：watch/git/github/none",
+          "enum": [
+            "watch",
+            "git",
+            "github",
+            "none"
+          ]
+        },
+        "restarting": {
+          "type": "boolean",
+          "description": "是否正在重启流程中"
+        },
+        "hasDebounce": {
+          "type": "boolean",
+          "description": "是否有待触发的防抖重启定时器"
+        },
+        "lastSha": {
+          "type": "string",
+          "description": "上次已应用提交 sha"
+        },
+        "lastCommitDate": {
+          "type": "string",
+          "description": "上次已应用提交时间"
+        },
+        "lastUpdatedAt": {
+          "type": "number",
+          "description": "状态文件更新时间戳 ms"
+        },
+        "lastCheck": {
+          "$ref": "#/$defs/LastCheck",
+          "nullable": true
+        }
+      },
+      "required": [
+        "enabled",
+        "mode",
+        "restarting",
+        "hasDebounce",
+        "lastSha",
+        "lastCommitDate",
+        "lastUpdatedAt",
+        "lastCheck"
+      ]
+    },
+    "IoLabelEntry": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "读写归因标签"
+        },
+        "bytes": {
+          "type": "number",
+          "description": "累计字节"
+        },
+        "human": {
+          "type": "string",
+          "description": "人读大小"
+        }
+      },
+      "required": [
+        "label",
+        "bytes",
+        "human"
+      ]
+    },
+    "IoSiteEntry": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "读写归因标签"
+        },
+        "site": {
+          "type": "string",
+          "description": "调用点/站点"
+        },
+        "bytes": {
+          "type": "number",
+          "description": "累计字节"
+        },
+        "calls": {
+          "type": "number",
+          "description": "调用次数"
+        },
+        "human": {
+          "type": "string",
+          "description": "人读大小"
+        }
+      },
+      "required": [
+        "label",
+        "site",
+        "bytes",
+        "calls",
+        "human"
+      ]
+    },
+    "IoSnapshot": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "是否采到过 /proc/self/io（Linux 才有）"
+        },
+        "intervalMs": {
+          "type": "number",
+          "description": "采样间隔 ms"
+        },
+        "uptimeMs": {
+          "type": "number",
+          "description": "监测已启动时长 ms（未启动 0）"
+        },
+        "byLabel": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IoLabelEntry"
+          },
+          "description": "按标签累计读写字节（降序）"
+        },
+        "bySite": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IoSiteEntry"
+          },
+          "description": "按调用点归因表（降序）"
+        },
+        "self": {
+          "type": "object",
+          "properties": {
+            "readBytes": {
+              "type": "number"
+            },
+            "writeBytes": {
+              "type": "number"
+            },
+            "syscr": {
+              "type": "number"
+            },
+            "syscw": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "readBytes",
+            "writeBytes",
+            "syscr",
+            "syscw"
+          ]
+        },
+        "selfHuman": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "type": "string"
+            },
+            "write": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "read",
+            "write"
+          ]
+        },
+        "rate": {
+          "type": "object",
+          "properties": {
+            "readMBps": {
+              "type": "number"
+            },
+            "writeMBps": {
+              "type": "number"
+            },
+            "windowSec": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "readMBps",
+            "writeMBps",
+            "windowSec"
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "enabled",
+        "intervalMs",
+        "uptimeMs",
+        "byLabel",
+        "bySite"
+      ],
+      "description": "GET /api/io 的 IO 监测快照；self/selfHuman 仅在能读 /proc/self/io 时出现，rate 只在至少有两个采样点时出现。"
+    },
+    "MergeItem": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "源目录"
+        },
+        "to": {
+          "type": "string",
+          "description": "目标（标准）目录"
+        },
+        "dryRun": {
+          "type": "boolean",
+          "description": "仅 dryRun 分支出现：true"
+        },
+        "files": {
+          "type": "number",
+          "description": "实际移动的文件数（执行分支）"
+        },
+        "trash": {
+          "type": "string",
+          "description": "源目录被移入的回收站路径（空串表示源目录未清空/未移）"
+        },
+        "reason": {
+          "type": "string",
+          "description": "跳过/失败原因（skipped 分支）"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "description": "合并条目：dryRun=true 时是 {from,to,dryRun:true}；执行时是 {from,to,files,trash}；被跳过时 {from,to,reason}。"
+    },
+    "CleanupCleared": {
+      "type": "object",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "description": "被清空目录"
+        },
+        "trash": {
+          "type": "string",
+          "description": "移入的回收站路径"
+        },
+        "dryRun": {
+          "type": "boolean",
+          "description": "仅 dryRun 分支出现：true"
+        }
+      },
+      "required": [
+        "dir",
+        "trash"
+      ]
+    },
+    "CleanupSkipped": {
+      "type": "object",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "description": "目录"
+        },
+        "reason": {
+          "type": "string",
+          "description": "跳过原因（如执行时已非空壳）"
+        }
+      },
+      "required": [
+        "dir",
+        "reason"
+      ]
+    }
+  },
+  "endpoints": {
+    "POST /api/change-password": {
+      "method": "POST",
+      "path": "/api/change-password",
+      "auth": "login",
+      "description": "设置/修改访问密码（至少 4 位）。**已设密码时改密必须带正确的 oldPassword（否则 403）**；未设密码首次设置无需旧密码。成功后只写 scrypt 哈希+盐，不改动/不吊销现有会话。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "新密码（至少 4 位）"
+          },
+          "oldPassword": {
+            "type": "string",
+            "description": "旧密码：已设过密码时必填，否则 403"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "密码少于 4 位"
+        },
+        "403": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "已设密码但 oldPassword 不对：旧密码错误"
+        }
+      }
+    },
+    "POST /api/login": {
+      "method": "POST",
+      "path": "/api/login",
+      "auth": "public",
+      "description": "登录。**未设密码时直接放行**（noPassword:true，仍签发会话）；已设密码则校验 scrypt 哈希，错误返回 401。**响应体同时回传 token 与 cookieName**（HttpOnly cookie 之外再给一份）：油猴脚本等拿不到 Set-Cookie 的调用方需手动把它拼进 Cookie 头。remember=true 用 sessionRememberHours（默认 720h），否则 sessionHours（默认 72h）。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "访问密码（未设密码时忽略）"
+          },
+          "remember": {
+            "type": "boolean",
+            "description": "勾选「记住此设备」→ 用 sessionRememberHours"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "token": {
+              "type": "string",
+              "description": "会话 token（同值已写入 Set-Cookie）"
+            },
+            "cookieName": {
+              "type": "string",
+              "description": "会话 cookie 名（prefix helper cookieName('session') 生成）"
+            },
+            "noPassword": {
+              "type": "boolean",
+              "description": "仅未设密码分支出现：true（此时附 message）"
+            },
+            "message": {
+              "type": "string",
+              "description": "仅未设密码分支的提示文案"
+            }
+          },
+          "required": [
+            "ok",
+            "token",
+            "cookieName"
+          ]
+        },
+        "401": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "密码错误"
+        }
+      }
+    },
+    "POST /api/logout": {
+      "method": "POST",
+      "path": "/api/logout",
+      "auth": "public",
+      "description": "登出：销毁当前 token 对应的会话并下发清空 Cookie 的 Set-Cookie。请求带不带有效会话都返回 ok:true。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      }
+    },
+    "GET /api/settings": {
+      "method": "GET",
+      "path": "/api/settings",
+      "auth": "login",
+      "description": "读取脱敏后的站点配置：**不返回 passwordHash/passwordSalt/GameBananaCookie 明文**，只以 hasGameBananaCookie 表示是否已配置 Cookie。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "settings": {
+              "$ref": "#/$defs/PublicSettings"
+            }
+          },
+          "required": [
+            "ok",
+            "settings"
+          ]
+        }
+      }
+    },
+    "POST /api/settings": {
+      "method": "POST",
+      "path": "/api/settings",
+      "auth": "login",
+      "description": "保存站点配置（白名单字段；未出现的字段不动）。隐藏语义：① GameBananaCookie 为空串时跳过不覆盖（留空=不改）；② 非空 Cookie 必须含**非空 sess** 项（HttpOnly 登录票据），否则 400 并带 hasSess:false——防止普通脚本读到的残缺 Cookie 覆盖掉原本完整的凭证；③ 单独改 GameBananaUserAgent 时，若新 UA 与已存 UA 跨「桌面↔移动」类别且本次没同时提交 Cookie 则忽略该 UA（会话绑定 UA，跨类覆盖必失效）；④ downloadToggles 归一成 {files,images} 布尔；⑤ taskListRemoval 只认 group/file，非法值归 group。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "GameBananaCookie": {
+            "type": "string",
+            "description": "香蕉网 Cookie 整串（必须含 sess=...；空串跳过不改）"
+          },
+          "GameBananaUserAgent": {
+            "type": "string",
+            "description": "与 Cookie 匹配的登录浏览器 UA"
+          },
+          "downloadConcurrency": {
+            "type": "number",
+            "description": "下载并发数"
+          },
+          "sessionHours": {
+            "type": "number",
+            "description": "普通会话时长（小时）"
+          },
+          "sessionRememberHours": {
+            "type": "number",
+            "description": "记住设备会话时长（小时）"
+          },
+          "port": {
+            "type": "number",
+            "description": "监听端口（写配置，重启后生效）"
+          },
+          "defaultDownloadPath": {
+            "type": "string",
+            "description": "默认下载位置"
+          },
+          "downloadToggles": {
+            "$ref": "#/$defs/DownloadToggles"
+          },
+          "taskListRemoval": {
+            "type": "string",
+            "description": "group / file",
+            "enum": [
+              "group",
+              "file"
+            ]
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "settings": {
+              "$ref": "#/$defs/PublicSettings"
+            }
+          },
+          "required": [
+            "ok",
+            "settings"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "拒绝原因（Cookie 不含 sess 等）"
+            },
+            "hasSess": {
+              "type": "boolean",
+              "description": "固定 false：提交的 Cookie 缺非空 sess 项"
+            }
+          },
+          "required": [
+            "ok",
+            "error",
+            "hasSess"
+          ]
+        }
+      }
+    },
+    "GET /api/io": {
+      "method": "GET",
+      "path": "/api/io",
+      "auth": "login",
+      "description": "IO 监测快照：真实读写速率（/proc/self/io）+ 按来源标签/调用点归因。**不是实时流**：rate 需至少两个采样点才出现；enabled=false 表示当前环境读不到 /proc/self/io（非 Linux）。",
+      "responses": {
+        "200": {
+          "$ref": "#/$defs/IoSnapshot"
+        }
+      }
+    },
+    "GET /api/status": {
+      "method": "GET",
+      "path": "/api/status",
+      "auth": "public",
+      "description": "公开状态：是否需要首次设密码。**needsAuth 只是『已设密码』**，不是已登录态（本端点不校验会话）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "needsSetup": {
+              "type": "boolean",
+              "description": "尚未设置访问密码（true 时首次使用应先设置密码）"
+            },
+            "needsAuth": {
+              "type": "boolean",
+              "description": "**只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录；没有已登录字段"
+            }
+          },
+          "required": [
+            "ok",
+            "needsSetup",
+            "needsAuth"
+          ]
+        }
+      }
+    },
+    "POST /api/status": {
+      "method": "POST",
+      "path": "/api/status",
+      "auth": "public",
+      "description": "同 GET /api/status（框架按 method 精确匹配，故同一逻辑另注册 POST）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "needsSetup": {
+              "type": "boolean",
+              "description": "尚未设置访问密码（true 时首次使用应先设置密码）"
+            },
+            "needsAuth": {
+              "type": "boolean",
+              "description": "**只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录；没有已登录字段"
+            }
+          },
+          "required": [
+            "ok",
+            "needsSetup",
+            "needsAuth"
+          ]
+        }
+      }
+    },
+    "GET /api/GameBanana-login-status": {
+      "method": "GET",
+      "path": "/api/GameBanana-login-status",
+      "auth": "login",
+      "description": "检测当前保存的 GameBanana Cookie 是否已登录：用保存的 Cookie+UA 请求香蕉网 apiv13 Member/UiConfig（并读 Set-Cookie 里 rmc 的 Expires 算剩余天数），登录后再查 ProfilePage 取用户名。**会话绑定浏览器 UA**，UA 不匹配会判未登录；sess 是 HttpOnly，普通脚本拿不到。检测失败仍返回 200 且 ok:true/loggedIn:false（看 warnLevel/detail）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "configured": {
+              "type": "boolean",
+              "description": "是否已配置非空 GameBananaCookie"
+            },
+            "loggedIn": {
+              "type": "boolean",
+              "description": "香蕉网 UiConfig._bIsLoggedIn 判定为已登录"
+            },
+            "cookieSet": {
+              "type": "boolean",
+              "description": "当前生效的 Cookie 非空（与 configured 分支对应）"
+            },
+            "username": {
+              "type": "string",
+              "description": "已登录时的用户名（ProfilePage._sName；空串=查不到）"
+            },
+            "idRow": {
+              "type": "number",
+              "description": "已登录时的香蕉网用户 id"
+            },
+            "profileUrl": {
+              "type": "string",
+              "description": "已登录时的个人页 URL"
+            },
+            "expiresAt": {
+              "type": "number",
+              "description": "rmc 的 Expires 时间戳 ms（无 rmc 或解析不到为 0）"
+            },
+            "remainingDays": {
+              "type": "number",
+              "description": "距 rmc 到期的剩余天数（向上取整）；无到期信息为 null；已过期可能为负",
+              "nullable": true
+            },
+            "warnLevel": {
+              "type": "string",
+              "description": "ok / warn（剩 ≤7 天）/ expired（已过期）/ err（未配置或检测失败）",
+              "enum": [
+                "ok",
+                "warn",
+                "expired",
+                "err"
+              ]
+            },
+            "cred": {
+              "$ref": "#/$defs/CredInfo"
+            },
+            "detail": {
+              "type": "string",
+              "description": "人读说明"
+            }
+          },
+          "required": [
+            "ok",
+            "configured",
+            "loggedIn",
+            "cookieSet",
+            "warnLevel",
+            "cred",
+            "detail"
+          ],
+          "description": "GameBanana 登录态检测结果。**检测失败/网络异常仍返回 HTTP 200 + ok:true + loggedIn:false**（warnLevel=err，detail 含原因）；未配置 Cookie 时 configured=false,cookieSet=false。expiresAt/remainingDays/username/idRow/profileUrl 只在对应分支出现。"
+        }
+      }
+    },
+    "GET /api/cred": {
+      "method": "GET",
+      "path": "/api/cred",
+      "auth": "login",
+      "description": "明文回传当前 GameBananaCookie（读时经 cleanCookie 清洗）与保存的 UserAgent，供油猴脚本「注入登录态到浏览器」。**只给已登录的网页会话调用**，网页前端不使用。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "cookie": {
+              "type": "string",
+              "description": "清洗后的 Cookie 整串（明文）"
+            },
+            "userAgent": {
+              "type": "string",
+              "description": "保存的浏览器 UA"
+            }
+          },
+          "required": [
+            "ok",
+            "cookie",
+            "userAgent"
+          ]
+        }
+      }
+    },
+    "GET /api/games": {
+      "method": "GET",
+      "path": "/api/games",
+      "auth": "login",
+      "description": "读取 json/gamebanana.com.json 的游戏列表（键=英文游戏名，值含 id/cn/downloadPath）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "games": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/GameEntry"
+              },
+              "description": "键=GameBanana 英文游戏名；空配置为 {}"
+            }
+          },
+          "required": [
+            "ok",
+            "games"
+          ]
+        }
+      }
+    },
+    "POST /api/games": {
+      "method": "POST",
+      "path": "/api/games",
+      "auth": "login",
+      "description": "整体覆盖写回游戏列表。**body.games 必须是对象才写入；缺省/非对象时不报错而是原样回写当前列表（no-op）**。响应回读后的全量游戏列表。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "games": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/GameEntry"
+            },
+            "description": "要整体写入的游戏列表"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "games": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/GameEntry"
+              },
+              "description": "键=GameBanana 英文游戏名；空配置为 {}"
+            }
+          },
+          "required": [
+            "ok",
+            "games"
+          ]
+        }
+      }
+    },
+    "GET /api/mapping": {
+      "method": "GET",
+      "path": "/api/mapping",
+      "auth": "login",
+      "description": "读取所有游戏（gamebanana.com.json 的键）对应的 mapping/<游戏名>.json；**没有映射文件时该游戏值为 null**（代码内部默认映射并未展开到这里）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "mapping": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/MappingFile",
+                "nullable": true
+              },
+              "description": "键=游戏名；mapping/<游戏名>.json 不存在时值为 null"
+            }
+          },
+          "required": [
+            "ok",
+            "mapping"
+          ]
+        }
+      }
+    },
+    "POST /api/mapping/add-role": {
+      "method": "POST",
+      "path": "/api/mapping/add-role",
+      "auth": "login",
+      "description": "给已有 mapping/<游戏名>.json 手动添加/覆盖角色映射：roles[en]=zh，并更新 variants[zh]（数组规范：前置 zh、追加 en；旧字符串规范：直接写 en）。**没有该游戏映射文件时抛错→400**；只改映射文件，不触发下载。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string",
+            "description": "游戏名（必须已有 mapping/<游戏>.json）"
+          },
+          "en": {
+            "type": "string",
+            "description": "英文名"
+          },
+          "zh": {
+            "type": "string",
+            "description": "中文名"
+          }
+        },
+        "required": [
+          "game",
+          "en",
+          "zh"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "game": {
+              "type": "string"
+            },
+            "en": {
+              "type": "string"
+            },
+            "zh": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "game",
+            "en",
+            "zh"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "参数缺失或没有该游戏的映射文件"
+        }
+      }
+    },
+    "GET /api/GameBanana-characters": {
+      "method": "GET",
+      "path": "/api/GameBanana-characters",
+      "auth": "login",
+      "description": "获取某游戏的角色列表（角色名+分类网址）。默认读持久化角色缓存，refresh=1/true 强制重新抓取（此时 fromCache=false）。**未知游戏 400**。结果会并入本地 mapping.roles 里已有但香蕉网没返回的角色（url 为空串）。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string",
+            "description": "游戏名（必填，需在游戏列表里）"
+          },
+          "refresh": {
+            "type": "string",
+            "description": "1/true = 强制刷新缓存"
+          }
+        },
+        "required": [
+          "game"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "count": {
+              "type": "number"
+            },
+            "characters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Character"
+              }
+            },
+            "fromCache": {
+              "type": "boolean",
+              "description": "false 表示本次是强制刷新结果"
+            }
+          },
+          "required": [
+            "ok",
+            "count",
+            "characters",
+            "fromCache"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "missing game / unknown game / 抓取失败"
+        }
+      }
+    },
+    "GET /api/GameBanana-search-games": {
+      "method": "GET",
+      "path": "/api/GameBanana-search-games",
+      "auth": "login",
+      "description": "按关键词搜香蕉网游戏，返回候选 id（设置页「搜索游戏」用）。只返回 id 与 name 都有的记录；**候选不含条目数**。perpage 默认 10，上限 30。q 缺失 400。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "搜索词（必填）"
+          },
+          "perpage": {
+            "type": "string",
+            "description": "每页条数（数字字符串，默认 10，上限 30）"
+          }
+        },
+        "required": [
+          "q"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "count": {
+              "type": "number"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SearchCandidate"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "count",
+            "candidates"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "missing q / 搜索失败"
+        }
+      }
+    },
+    "GET /api/GameBanana-game-info": {
+      "method": "GET",
+      "path": "/api/GameBanana-game-info",
+      "auth": "login",
+      "description": "按 GameBanana 游戏 id 取游戏信息（游戏名 + 根分类列表）。id 非正整数 → 400；查到但无 name → 404。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "GameBanana 游戏 id（正整数）"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "info": {
+              "$ref": "#/$defs/GameInfo"
+            }
+          },
+          "required": [
+            "ok",
+            "info"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "无效 id / 抓取失败"
+        },
+        "404": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "未找到该游戏"
+        }
+      }
+    },
+    "GET /api/GameBanana-warehouses": {
+      "method": "GET",
+      "path": "/api/GameBanana-warehouses",
+      "auth": "login",
+      "description": "取某游戏的香蕉网根分类（仓库）列表，并给每个分类附上本地 mapping.warehouses[小写分类名] 的映射值（无映射为 null）。响应里的 game 是香蕉网返回的游戏名；未知游戏 400。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string",
+            "description": "游戏名（必填，需在游戏列表里）"
+          }
+        },
+        "required": [
+          "game"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "game": {
+              "type": "string",
+              "description": "香蕉网返回的游戏名"
+            },
+            "warehouses": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Warehouse"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "game",
+            "warehouses"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "unknown game / 抓取失败"
+        }
+      }
+    },
+    "GET /api/keyword-search": {
+      "method": "GET",
+      "path": "/api/keyword-search",
+      "auth": "login",
+      "description": "关键词搜索：归一关键词（中文/变体→英文）+ 自动补搜变体（短名/中文），逐页合并去重；归一后无结果时回退原词再搜一次。**normalized 只在原词与归一后不同才出现；variants 只在变体多于 1 个时出现**；pages=true 表示结果数达到 maxResults 上限（可能还有更多）。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "关键词（必填）"
+          },
+          "game": {
+            "type": "string",
+            "description": "游戏名（必填）"
+          },
+          "perpage": {
+            "type": "string",
+            "description": "每页条数（默认 50，上限 100）"
+          },
+          "max": {
+            "type": "string",
+            "description": "最多返回条数（默认 100，上限 500）"
+          }
+        },
+        "required": [
+          "q",
+          "game"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "count": {
+              "type": "number"
+            },
+            "results": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ModListItem"
+              }
+            },
+            "pages": {
+              "type": "boolean",
+              "description": "是否已达 maxResults 上限"
+            },
+            "normalized": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "description": "原词"
+                },
+                "to": {
+                  "type": "string",
+                  "description": "归一后词"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ]
+            },
+            "variants": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "参与合并搜索的变体列表（>1 个才出现）"
+            }
+          },
+          "required": [
+            "ok",
+            "count",
+            "results",
+            "pages"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "missing q or game / unknown game id / 搜索失败"
+        }
+      }
+    },
+    "GET /api/role-mods": {
+      "method": "GET",
+      "path": "/api/role-mods",
+      "auth": "login",
+      "description": "按角色分类抓取该角色**全部** mod（角色名→角色分类网址→catId→Index 接口翻页，最多 max 条）。**拿不到分类网址时不回退关键词搜索**，返回 404 并带 hint 指引。响应结构可与关键词搜索共用（results 同形）。mode 恒为 category（即使 404 响应也带 mode）。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string",
+            "description": "游戏名（必填）"
+          },
+          "role": {
+            "type": "string",
+            "description": "角色名（与 url 至少给一个）"
+          },
+          "url": {
+            "type": "string",
+            "description": "直接给分类网址（可替代 role）"
+          },
+          "perpage": {
+            "type": "string",
+            "description": "每页条数（默认 50，上限 50）"
+          },
+          "page": {
+            "type": "string",
+            "description": "起始页（默认 1）"
+          },
+          "max": {
+            "type": "string",
+            "description": "最多条数（默认 200，上限 500）"
+          }
+        },
+        "required": [
+          "game"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "count": {
+              "type": "number"
+            },
+            "results": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ModListItem"
+              }
+            },
+            "pages": {
+              "type": "boolean",
+              "description": "最近一页是否还有下一页（达到 max 提前停止时也可能 true）"
+            },
+            "mode": {
+              "type": "string",
+              "description": "固定 category",
+              "enum": [
+                "category"
+              ]
+            },
+            "role": {
+              "type": "string",
+              "description": "角色名"
+            },
+            "catId": {
+              "type": "number",
+              "description": "分类 id"
+            },
+            "catUrl": {
+              "type": "string",
+              "description": "分类网址"
+            },
+            "total": {
+              "type": "number",
+              "description": "该分类下总数"
+            }
+          },
+          "required": [
+            "ok",
+            "count",
+            "results",
+            "pages",
+            "mode",
+            "role",
+            "catId",
+            "catUrl",
+            "total"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "missing game or role / unknown game / 抓取失败"
+        },
+        "404": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "mode": {
+              "type": "string",
+              "description": "固定 category",
+              "enum": [
+                "category"
+              ]
+            },
+            "role": {
+              "type": "string",
+              "description": "角色名"
+            },
+            "error": {
+              "type": "string",
+              "description": "该角色暂无香蕉网分类网址"
+            },
+            "hint": {
+              "type": "string",
+              "description": "补全分类网址/改用关键词搜索的指引"
+            }
+          },
+          "required": [
+            "ok",
+            "mode",
+            "role",
+            "error",
+            "hint"
+          ]
+        }
+      }
+    },
+    "POST /api/search": {
+      "method": "POST",
+      "path": "/api/search",
+      "auth": "login",
+      "description": "解析日期范围后启动后台按时间搜索任务（三个时间字段 OR，1 页/秒）。**body.games 必须非空**；contentFilter 缺省 normal+nsfw；startDate/endDate 可缺省（起始默认 2000-01-01，结束默认今天）。任务立即返回，进度轮询 GET /api/search-status。已有 running 任务时内部抛错→400。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "description": "起始日期 YYYY-MM-DD"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "结束日期 YYYY-MM-DD（>今天会被夹到今天；早于开始日会跟开始日一致）"
+          },
+          "contentFilter": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "normal / nsfw"
+            }
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "游戏名（需在游戏列表里有 id）"
+            },
+            "description": "要搜索的游戏"
+          }
+        },
+        "required": [
+          "games"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "started": {
+              "type": "boolean",
+              "description": "固定 true"
+            },
+            "task": {
+              "$ref": "#/$defs/SearchTask"
+            }
+          },
+          "required": [
+            "ok",
+            "started",
+            "task"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "日期格式无效 / 未指定要搜索的游戏 / 已有任务在执行"
+        }
+      }
+    },
+    "GET /api/search-status": {
+      "method": "GET",
+      "path": "/api/search-status",
+      "auth": "login",
+      "description": "读内存里当前搜索任务对象；从未启动或已清空时为 null。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "task": {
+              "$ref": "#/$defs/SearchTask",
+              "nullable": true
+            }
+          },
+          "required": [
+            "ok",
+            "task"
+          ]
+        }
+      }
+    },
+    "POST /api/search/stop": {
+      "method": "POST",
+      "path": "/api/search/stop",
+      "auth": "login",
+      "description": "停止正在跑的搜索任务：置 done、中断在途请求并落盘。没有任务或任务已结束也返回 ok:true（幂等）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      }
+    },
+    "GET /api/search/cache": {
+      "method": "GET",
+      "path": "/api/search/cache",
+      "auth": "login",
+      "description": "读取 json/search_cache.json 的缓存对象；文件不存在/损坏返回 null。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "cache": {
+              "$ref": "#/$defs/SearchCache",
+              "nullable": true
+            }
+          },
+          "required": [
+            "ok",
+            "cache"
+          ]
+        }
+      }
+    },
+    "POST /api/search/clear": {
+      "method": "POST",
+      "path": "/api/search/clear",
+      "auth": "login",
+      "description": "删除搜索缓存文件 json/search_cache.json（不删内存查询任务）。恒 ok:true。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      }
+    },
+    "POST /api/search/import": {
+      "method": "POST",
+      "path": "/api/search/import",
+      "auth": "login",
+      "description": "手动导入搜索记录：接受 JSONL（导出格式）、JSON 数组或 {results:[…]}；body 可为 {json:\"<文本>\"} / {records:[…]} / 直接文本。按 modId 合并进 search_cache.json（导入的覆盖原有，新 id 追加）。**隐藏语义**：无法识别出记录数组 → HTTP 400；能解析出数组但无有效记录（如空数组/全缺 modId）→ 仍是 200 但 ok:false+error。",
+      "body": {
+        "type": [
+          "object",
+          "string"
+        ],
+        "description": "对象 {json} / {records} 或直接上传的 JSON/JSONL 文本",
+        "properties": {
+          "json": {
+            "type": "string",
+            "description": "JSON/JSONL 文本"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "记录数组"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "description": "true=导入成功；false=没有有效记录（仍 200）"
+            },
+            "added": {
+              "type": "number",
+              "description": "新增条数"
+            },
+            "replaced": {
+              "type": "number",
+              "description": "覆盖已有条数"
+            },
+            "total": {
+              "type": "number",
+              "description": "合并后总条数"
+            },
+            "error": {
+              "type": "string",
+              "description": "仅 ok:false 时出现"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "找不到记录数组（格式不支持）"
+        }
+      }
+    },
+    "POST /api/search/save": {
+      "method": "POST",
+      "path": "/api/search/save",
+      "auth": "login",
+      "description": "把前端当前搜索结果**覆盖写入** search_cache.json（结果项按 modId 规范化，无 modId 的丢弃；body.results 非数组按空处理）。返回有效规范化后的总数。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "当前搜索结果数组（缺 modId 的项被忽略）"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "total": {
+              "type": "number",
+              "description": "写入后的有效记录数"
+            }
+          },
+          "required": [
+            "ok",
+            "total"
+          ]
+        }
+      }
+    },
+    "GET /api/search/export": {
+      "method": "GET",
+      "path": "/api/search/export",
+      "auth": "login",
+      "description": "导出搜索缓存为 JSONL 附件：第一行 meta（{_:\"meta\",schema:2,kind:\"search-records\",可选 startDate/endDate/contentFilter/queryTime/count/updatedAt}），之后一行一条记录；缓存形状异常时整份放一行。Content-Type: application/x-ndjson; charset=utf-8；Content-Disposition: attachment; filename=\"<前缀>-search-records-YYYY-MM-DD.jsonl\"。",
+      "responses": {
+        "200": {
+          "type": "ndjson",
+          "contentType": "application/x-ndjson; charset=utf-8",
+          "description": "逐行 JSON：meta 行 + 记录行（或单行兜底缓存）",
+          "lines": {
+            "type": "object",
+            "properties": {
+              "_": {
+                "type": "string",
+                "description": "meta 标记（仅首行）"
+              },
+              "schema": {
+                "type": "number",
+                "description": "2（仅首行）"
+              },
+              "kind": {
+                "type": "string",
+                "description": "search-records（仅首行）"
+              },
+              "startDate": {
+                "type": "string"
+              },
+              "endDate": {
+                "type": "string"
+              },
+              "contentFilter": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "queryTime": {
+                "type": "number"
+              },
+              "count": {
+                "type": "number"
+              },
+              "updatedAt": {
+                "type": "number"
+              },
+              "modId": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "game": {
+                "type": "string"
+              },
+              "profileUrl": {
+                "type": "string"
+              },
+              "dateAdded": {
+                "type": "number"
+              },
+              "dateModified": {
+                "type": "number"
+              },
+              "dateUpdated": {
+                "type": "number"
+              },
+              "isNsfw": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "POST /api/download": {
+      "method": "POST",
+      "path": "/api/download",
+      "auth": "login",
+      "description": "启动/追加下载任务：body.links 过滤出有效链接（含 gamebanana.com 或纯数字 id）后走 startDownloadTask（相同 mod 去重；任务已 done/stopped 时先清空旧批次再追加；paused 时追加会自动恢复下载）。没有有效链接 400。响应 task 为**新任务摘要**。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "mod 链接或纯数字 mod id"
+            },
+            "description": "只保留含 gamebanana.com 或纯数字的字符串"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "started": {
+              "type": "boolean",
+              "description": "固定 true"
+            },
+            "task": {
+              "$ref": "#/$defs/TaskSummary"
+            }
+          },
+          "required": [
+            "ok",
+            "started",
+            "task"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "没有有效的链接"
+        }
+      }
+    },
+    "POST /api/receive": {
+      "method": "POST",
+      "path": "/api/receive",
+      "auth": "login",
+      "description": "油猴脚本专用接收口，与 /api/download 共用同一套启动逻辑：除 links 外还接受单 url 字符串、urls 数组或 text（按行拆分）。响应额外带 received=过滤后的有效链接数。无有效链接 400。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "单个 mod 链接"
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "多个 mod 链接"
+            }
+          },
+          "text": {
+            "type": "string",
+            "description": "按行分隔的链接文本"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "started": {
+              "type": "boolean",
+              "description": "固定 true"
+            },
+            "task": {
+              "$ref": "#/$defs/TaskSummary"
+            },
+            "received": {
+              "type": "number",
+              "description": "本次接收的有效链接数"
+            }
+          },
+          "required": [
+            "ok",
+            "started",
+            "task",
+            "received"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "没有有效的链接"
+        }
+      }
+    },
+    "POST /api/download-selected": {
+      "method": "POST",
+      "path": "/api/download-selected",
+      "auth": "login",
+      "description": "「勾选下载」：body.items 中每项提供 profileUrl 或 modId（modId 转字符串作 profileUrl 传给下载任务）；没有任何有效项 400。响应 task 为新任务摘要。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "profileUrl": {
+                  "type": "string",
+                  "description": "mod 页面 URL"
+                },
+                "modId": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "description": "mod id（无 profileUrl 时用）"
+                }
+              }
+            },
+            "description": "勾选列表"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "started": {
+              "type": "boolean",
+              "description": "固定 true"
+            },
+            "task": {
+              "$ref": "#/$defs/TaskSummary"
+            }
+          },
+          "required": [
+            "ok",
+            "started",
+            "task"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "没有勾选要下载的 mod"
+        }
+      }
+    },
+    "GET /api/task": {
+      "method": "GET",
+      "path": "/api/task",
+      "auth": "login",
+      "description": "读取当前任务**摘要**（不含 items/resultsMap/results/pendingMods；itemsIncluded 恒 false）。没有任务时 task=null。列表请用 /api/task/items 或 /api/task/done 分页拉。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "task": {
+              "$ref": "#/$defs/TaskSummary",
+              "nullable": true
+            }
+          },
+          "required": [
+            "ok",
+            "task"
+          ]
+        }
+      }
+    },
+    "GET /api/task/items": {
+      "method": "GET",
+      "path": "/api/task/items",
+      "auth": "login",
+      "description": "分页读取任务项+结果。filter：open（默认，仅未完成）/done/all/group（整组保留：同一 targetDir 还有未完成项时，该组已完成的项也一起返回——整组移除模式用）；offset 默认 0；limit 1..2000 默认 500。**无任务时提前返回 {items:[],total:0,offset:0,limit:0,filter:\"open\"}**（忽略请求的 filter/limit）。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "open（默认）/done/all/group"
+          },
+          "offset": {
+            "type": "string",
+            "description": "跳过条数（默认 0）"
+          },
+          "limit": {
+            "type": "string",
+            "description": "本页条数（1..2000，默认 500）"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "$ref": "#/$defs/TaskItemsResponse"
+        }
+      }
+    },
+    "GET /api/task/done": {
+      "method": "GET",
+      "path": "/api/task/done",
+      "auth": "login",
+      "description": "已完成项分页：与 /api/task/items 同一实现但 filter 固定为 done（忽略 query.filter）；offset/limit 同上。无任务时同样提前返回 filter=\"open\" 的空结果。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "string",
+            "description": "跳过条数"
+          },
+          "limit": {
+            "type": "string",
+            "description": "本页条数（1..2000，默认 500）"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "$ref": "#/$defs/TaskItemsResponse"
+        }
+      }
+    },
+    "POST /api/task/pause": {
+      "method": "POST",
+      "path": "/api/task/pause",
+      "auth": "login",
+      "description": "暂停当前任务（置 pause=true、status=paused 并立即落盘）；没有任务返回 ok:false+error（HTTP 仍 200）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（成功时不出现）"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "description": "成功 {ok:true}；没有任务 {ok:false,error:\"没有任务\"}（均 HTTP 200）"
+        }
+      }
+    },
+    "POST /api/task/resume": {
+      "method": "POST",
+      "path": "/api/task/resume",
+      "auth": "login",
+      "description": "继续下载：**只对 status=paused 的任务生效**（其它状态/没有任务返回 ok:false+error，HTTP 200）——正向语义避免误放行；成功则置 running 并启动下载循环。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（成功时不出现）"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "description": "成功 {ok:true}；不可继续 {ok:false,error:\"没有可继续的任务\"}（均 HTTP 200）"
+        }
+      }
+    },
+    "POST /api/task/stop": {
+      "method": "POST",
+      "path": "/api/task/stop",
+      "auth": "login",
+      "description": "终止当前任务：置 abort/stopped、清空 pendingMods/buildIndex/preparingItem，并删除任务存储（取消节流写盘防「复活」）。**不立即把任务对象置 null**——由下载循环收尾清理。没有任务返回 ok:false+error。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（成功时不出现）"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "description": "成功 {ok:true}；没有任务 {ok:false,error:\"没有任务\"}（均 HTTP 200）"
+        }
+      }
+    },
+    "POST /api/task/retry-failed": {
+      "method": "POST",
+      "path": "/api/task/retry-failed",
+      "auth": "login",
+      "description": "重试失败项（空 body=全量；传 url 或 path=只重试匹配项）。只重试「在下载列表且确实失败/卡住」的项：排除 type=error/skipped、正在下载、已成功/已跳过；**任务 paused 不算已结束**（未结束任务里无结果的项不重试）；type=error 项会重新放回 pendingMods 重新解析；全量重试跳过 GameBananaUnavailable 项；有重试时任务转 running 并重新启动下载循环。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "单项重试：目标文件路径"
+          },
+          "url": {
+            "type": "string",
+            "description": "单项重试：mod/文件 URL"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（成功时不出现）"
+            },
+            "retried": {
+              "type": "number",
+              "description": "重新入队的项数"
+            },
+            "message": {
+              "type": "string",
+              "description": "结果文案（成功分支）"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "description": "成功 {ok:true,retried,message}；无任务 {ok:false,error:\"无下载任务\"}（均 HTTP 200）"
+        }
+      }
+    },
+    "POST /api/task/concurrency": {
+      "method": "POST",
+      "path": "/api/task/concurrency",
+      "auth": "login",
+      "description": "设置下载并发：parseInt 后夹到 1..32（非法或 <1 归 1），同时写回当前任务与 config.downloadConcurrency。响应 concurrency 是**归一后**的实际值。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "concurrency": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "期望并发（数字或数字字符串）"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "concurrency": {
+              "type": "number",
+              "description": "归一后实际并发 1..32"
+            }
+          },
+          "required": [
+            "ok",
+            "concurrency"
+          ]
+        }
+      }
+    },
+    "POST /api/task/restore-mode": {
+      "method": "POST",
+      "path": "/api/task/restore-mode",
+      "auth": "login",
+      "description": "设置「找回模式」开关：开启后不实际下载，只做归位/找回/生成 HTML；写入 config.restoreOnly 并返回生效值。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true=开启找回模式"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "restoreOnly": {
+              "type": "boolean",
+              "description": "写入后的生效值"
+            }
+          },
+          "required": [
+            "ok",
+            "restoreOnly"
+          ]
+        }
+      }
+    },
+    "GET /api/task/restore-mode": {
+      "method": "GET",
+      "path": "/api/task/restore-mode",
+      "auth": "login",
+      "description": "读取找回模式当前值（config.restoreOnly）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "restoreOnly": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok",
+            "restoreOnly"
+          ]
+        }
+      }
+    },
+    "GET /api/task/export": {
+      "method": "GET",
+      "path": "/api/task/export",
+      "auth": "login",
+      "description": "导出当前任务/待解析 mod（含 pendingMods）为 <前缀>-tasks-v1 JSON：按 modId 去重，tasks 为 [{url,modId,name}]，可直接 POST /api/task/import 导回。无任务时导出空 tasks（count 0）。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "taskJson": {
+              "$ref": "#/$defs/ExportTaskJson"
+            }
+          },
+          "required": [
+            "ok",
+            "taskJson"
+          ]
+        },
+        "500": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "导出异常"
+        }
+      }
+    },
+    "POST /api/task/import": {
+      "method": "POST",
+      "path": "/api/task/import",
+      "auth": "login",
+      "description": "导入任务 JSON 并启动下载：body 可直接是任务 JSON（{tasks:[…]} / 数组）、{json:\"<文本>\"} 或 {taskJson:{…}}；提取其中带 http(s) url 或 modId 的条目，过滤有效链接后启动下载任务。解析失败或无有效链接 → 400。",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "任务 JSON 本身，或 {json: 文本} / {taskJson: 对象}",
+        "properties": {
+          "json": {
+            "type": "string",
+            "description": "任务 JSON 文本"
+          },
+          "taskJson": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "任务 JSON 对象"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "imported": {
+              "type": "number",
+              "description": "导入的有效链接数"
+            },
+            "started": {
+              "type": "boolean",
+              "description": "固定 true"
+            },
+            "task": {
+              "$ref": "#/$defs/TaskSummary"
+            }
+          },
+          "required": [
+            "ok",
+            "imported",
+            "started",
+            "task"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "任务 json 解析失败 / 没有有效链接"
+        }
+      }
+    },
+    "POST /api/skip": {
+      "method": "POST",
+      "path": "/api/skip",
+      "auth": "login",
+      "description": "跳过单条失败项：按 path 或 url 匹配（已成功/已跳过/正在下载的项不跳），把它标记为 skipped 写入结果表（下次重新发起下载仍可再下载）。无匹配也 ok:true 且 skipped:0；强 port 匹配 url 可用于无 path 的错误项。没有任务返回 ok:false+error。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "目标文件路径"
+          },
+          "url": {
+            "type": "string",
+            "description": "mod/文件 URL"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（成功时不出现）"
+            },
+            "skipped": {
+              "type": "number",
+              "description": "被标记跳过的项数"
+            },
+            "message": {
+              "type": "string",
+              "description": "结果文案"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "description": "成功 {ok:true,skipped,message}；无任务 {ok:false,error:\"无下载任务\"}（均 HTTP 200）"
+        }
+      }
+    },
+    "POST /api/skip-all-failed": {
+      "method": "POST",
+      "path": "/api/skip-all-failed",
+      "auth": "login",
+      "description": "一键清除所有失败项：把所有非活跃且非成功的项标记为 skipped（含 path 为空的 type=error 项）。没有任务返回 ok:false+error。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（成功时不出现）"
+            },
+            "skipped": {
+              "type": "number",
+              "description": "被清除的失败项数"
+            },
+            "message": {
+              "type": "string",
+              "description": "结果文案"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "description": "成功 {ok:true,skipped,message}；无任务 {ok:false,error:\"无下载任务\"}（均 HTTP 200）"
+        }
+      }
+    },
+    "POST /api/scan-incomplete": {
+      "method": "POST",
+      "path": "/api/scan-incomplete",
+      "auth": "login",
+      "description": "扫描所有游戏下载根目录里的未完成 mod（有 description.html 且存在 .part 残留或 HTML 记录的文件本地缺失），整理成任务 json（含 modDir/partFiles/missingFiles）。links 可直接 POST /api/scan-incomplete/download。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "count": {
+              "type": "number",
+              "description": "命中的未完成 mod 数"
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "可下载链接"
+              }
+            },
+            "taskJson": {
+              "$ref": "#/$defs/ScanTaskJson"
+            }
+          },
+          "required": [
+            "ok",
+            "count",
+            "links",
+            "taskJson"
+          ]
+        },
+        "500": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "扫描异常"
+        }
+      }
+    },
+    "POST /api/scan-incomplete/download": {
+      "method": "POST",
+      "path": "/api/scan-incomplete/download",
+      "auth": "login",
+      "description": "把未完成扫描结果直接加入下载任务：body.links 过滤有效链接（含 gamebanana.com 或纯数字）后启动下载任务；没有有效链接 400。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "扫描得到的链接格式为 http(s) mod url"
+            }
+          }
+        },
+        "required": [
+          "links"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "started": {
+              "type": "boolean",
+              "description": "固定 true"
+            },
+            "count": {
+              "type": "number",
+              "description": "有效链接数"
+            },
+            "task": {
+              "$ref": "#/$defs/TaskSummary"
+            }
+          },
+          "required": [
+            "ok",
+            "started",
+            "count",
+            "task"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "没有有效的链接"
+        },
+        "500": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "启动异常"
+        }
+      }
+    },
+    "GET /api/hash-query": {
+      "method": "GET",
+      "path": "/api/hash-query",
+      "auth": "login",
+      "description": "按 md5 反查 HTML 索引：本地表 → GameBanana 表 → HTML 名称表（含去后缀 stem）。**source 决定含义**：local 有实际落盘 modDir，GameBanana 只是线上记录，html 是 HTML 索引里的文件名匹配。缺 hash 参数 400。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "description": "要查的 md5/文件名（必填）"
+          }
+        },
+        "required": [
+          "hash"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "found": {
+              "type": "boolean",
+              "description": "是否命中"
+            },
+            "hash": {
+              "type": "string",
+              "description": "查询的 hash（小写）"
+            },
+            "source": {
+              "type": "string",
+              "description": "命中来源：local / GameBanana / html（仅 found=true）",
+              "enum": [
+                "local",
+                "GameBanana",
+                "html"
+              ]
+            },
+            "mod": {
+              "$ref": "#/$defs/HashHitMod",
+              "description": "命中时出现"
+            },
+            "file": {
+              "$ref": "#/$defs/HashHitFile",
+              "description": "命中时出现"
+            },
+            "modDir": {
+              "type": "string",
+              "description": "命中时出现；仅 local 非空"
+            }
+          },
+          "required": [
+            "ok",
+            "found",
+            "hash"
+          ],
+          "description": "未命中：{ok:true,found:false,hash}；命中：在未命中基础上带 source/mod/file/modDir（见远端描述）。"
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "缺 hash 参数"
+        }
+      }
+    },
+    "GET /api/hash-index-status": {
+      "method": "GET",
+      "path": "/api/hash-index-status",
+      "auth": "login",
+      "description": "索引双表状态与上次重建结果（计数、耗时、按游戏三表大小、可选动作计数）。未跑过/未加载时计数为 0。",
+      "responses": {
+        "200": {
+          "$ref": "#/$defs/HashIndexStatus"
+        }
+      }
+    },
+    "POST /api/hash-rebuild": {
+      "method": "POST",
+      "path": "/api/hash-rebuild",
+      "auth": "login",
+      "description": "**后台异步**重建哈希索引（立即返回 running:true，不等完成；进度轮询 /api/hash-index-status）。body.game 可只重建该游戏（不传/空=全部）；html=true 顺带重写存量 description.html；md5=true 顺带补算图片内容 md5（重活）；resume=true 复用重写进度文件。重建单飞，正在重建时内部会忽略/返回。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string",
+            "description": "只重建该游戏（空=全部）"
+          },
+          "html": {
+            "type": "boolean",
+            "description": "顺带重写 description.html"
+          },
+          "md5": {
+            "type": "boolean",
+            "description": "顺带补算图片 md5（重活）"
+          },
+          "resume": {
+            "type": "boolean",
+            "description": "复用重写进度文件"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "running": {
+              "type": "boolean",
+              "description": "固定 true：已调度后台重建",
+              "enum": [
+                true
+              ]
+            },
+            "game": {
+              "type": "string",
+              "description": "生效游戏名；未指定时为字符串 all"
+            },
+            "html": {
+              "type": "boolean"
+            },
+            "md5": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok",
+            "running",
+            "game",
+            "html",
+            "md5"
+          ]
+        }
+      }
+    },
+    "GET /api/hash-index-search": {
+      "method": "GET",
+      "path": "/api/hash-index-search",
+      "auth": "login",
+      "description": "在 GameBanana 索引表里按 mod 名/作者模糊搜索（按 modId 聚合），可限定游戏。**q 少于 2 个字符不搜索**，返回 200 {ok:true,results:[],hint}（没有 count 字段）。hasLocal 表示该 mod 任一文件 hash 命中本地表。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "关键词（>=2 字符才搜索）"
+          },
+          "game": {
+            "type": "string",
+            "description": "限定游戏名（可选）"
+          }
+        },
+        "required": [
+          "q"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "results": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HashSearchResult"
+              }
+            },
+            "count": {
+              "type": "number",
+              "description": "命中条数（正常搜索分支才出现）"
+            },
+            "hint": {
+              "type": "string",
+              "description": "提示「关键词至少 2 个字符」（短词分支才出现）"
+            }
+          },
+          "required": [
+            "ok",
+            "results"
+          ]
+        }
+      }
+    },
+    "GET /api/browse": {
+      "method": "GET",
+      "path": "/api/browse",
+      "auth": "login",
+      "description": "本地目录浏览（设置页选下载路径）：只返回子目录名（过滤 @eaDir/#recycle/.git 及黑名单内的目录），不返回文件。**黑名单是系统关键目录**（/etc /proc /sys /dev /var /boot /root /run /sbin /bin /lib /lib64 /usr、macOS 系统目录、Windows 各盘系统目录）——命中 403；默认 path=/；相对路径也按 / 处理；不存在或非目录 400。parent 在根目录时为 null。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "要浏览的绝对目录（缺省或非绝对路径按 /）"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "path": {
+              "type": "string",
+              "description": "实际浏览的绝对目录"
+            },
+            "parent": {
+              "type": "string",
+              "nullable": true
+            },
+            "dirs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "子目录名（排序）"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "path",
+            "parent",
+            "dirs"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "目录不存在或不是目录"
+        },
+        "403": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "命中系统目录黑名单"
+        }
+      }
+    },
+    "GET /api/image": {
+      "method": "GET",
+      "path": "/api/image",
+      "auth": "login",
+      "description": "本地图片预览代理：按扩展名判类型（.jpg/.jpeg/.png/.gif/.webp），命中则 200 二进制流（Cache-Control: public, max-age=3600）；非图片扩展 403；命中系统目录黑名单 403；文件不存在 404；缺 path 或非字符串 400。**错误分支返回纯文本（非 JSON）**。",
+      "query": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "本地图片绝对路径（必填）"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "binary",
+          "contentType": "image/*",
+          "description": "图片二进制（Content-Type 按扩展名给出：image/jpeg、image/png、image/gif、image/webp）"
+        },
+        "400": {
+          "type": "text",
+          "description": "纯文本 bad request（缺 path 或非字符串）"
+        },
+        "403": {
+          "type": "text",
+          "description": "纯文本 not an image / forbidden"
+        },
+        "404": {
+          "type": "text",
+          "description": "纯文本 not found"
+        }
+      }
+    },
+    "GET /api/data/export": {
+      "method": "GET",
+      "path": "/api/data/export",
+      "auth": "login",
+      "description": "导出用户数据 zip（按源码里的 //userdata-manifest.json 注释扫描出的白名单：profile 配置/mapping/json 等用户数据，不含代码）。Content-Type: application/zip；Content-Disposition 附件名 <前缀>-userdata-YYYY-MM-DD.zip。打包失败（缺 zip 工具等）→ 500。",
+      "responses": {
+        "200": {
+          "type": "binary",
+          "contentType": "application/zip",
+          "description": "用户数据 zip 二进制"
+        },
+        "500": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "备份失败: <原因>"
+        }
+      }
+    },
+    "POST /api/data/import": {
+      "method": "POST",
+      "path": "/api/data/import",
+      "auth": "login",
+      "description": "导入用户数据备份 zip：body.data（或别名 body.zip）为 base64 编码 zip；落临时文件→异步解压→按本地清单白名单校验（未声明的文件/目录一律 skipped，不写）→写回并返回 restored/skipped。缺 data/zip 或 base64 解码失败/导入失败 → 400。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "base64 编码的 zip（与 zip 二选一）"
+          },
+          "zip": {
+            "type": "string",
+            "description": "data 的别名"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "restored": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "实际写回的文件相对路径"
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "清单未允许而跳过的文件"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "restored",
+            "skipped"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "缺少 zip 数据 / 解码失败 / 导入失败"
+        }
+      }
+    },
+    "POST /api/merge-roles": {
+      "method": "POST",
+      "path": "/api/merge-roles",
+      "auth": "login",
+      "description": "按 mapping 合并角色重复目录：**默认 dryRun（只有 body.dryRun === false 才真正执行）**，先返回重复组预览（groups 是重复组数）；执行时把英文/变体目录里的文件移入「英文 – 中文」规范目录（重名跳过，空源目录移入游戏根/.trash 并保留相对层级）。游戏不存在/未配置下载路径 400。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string",
+            "description": "游戏名（必填）"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "默认 true 仅预览；只有显式 false 才执行"
+          }
+        },
+        "required": [
+          "game"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "dryRun": {
+              "type": "boolean",
+              "description": "本次实际是否预览"
+            },
+            "game": {
+              "type": "string"
+            },
+            "root": {
+              "type": "string",
+              "description": "游戏下载根目录"
+            },
+            "groups": {
+              "type": "number",
+              "description": "重复角色组数"
+            },
+            "merged": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MergeItem"
+              },
+              "description": "合并条目（dryRun 预览或实际执行）"
+            },
+            "skipped": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MergeItem"
+              },
+              "description": "跳过/失败条目"
+            },
+            "trashed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "实际移入 .trash 的回收站路径"
+            }
+          },
+          "required": [
+            "ok",
+            "dryRun",
+            "game",
+            "root",
+            "groups",
+            "merged",
+            "skipped",
+            "trashed"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "游戏未配置下载路径 / 合并异常"
+        }
+      }
+    },
+    "POST /api/cleanup-empty-dirs": {
+      "method": "POST",
+      "path": "/api/cleanup-empty-dirs",
+      "auth": "login",
+      "description": "清空空壳目录（完全空或仅含 .html/.htm）：**默认 dryRun（只有 body.dryRun === false 才真正执行）**；执行时先复核仍为空壳，再整体 rename 进游戏根/.trash 并保留相对 root 层级（不直接删，可恢复）。游戏未配置下载路径 400。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string",
+            "description": "游戏名（必填）"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "默认 true 仅预览；只有显式 false 才执行"
+          }
+        },
+        "required": [
+          "game"
+        ]
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "dryRun": {
+              "type": "boolean"
+            },
+            "game": {
+              "type": "string"
+            },
+            "root": {
+              "type": "string"
+            },
+            "count": {
+              "type": "number",
+              "description": "扫描到的空壳目录总数"
+            },
+            "cleared": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CleanupCleared"
+              },
+              "description": "预览或实际清理的目录"
+            },
+            "skipped": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CleanupSkipped"
+              },
+              "description": "执行时已非空壳等被跳过项"
+            }
+          },
+          "required": [
+            "ok",
+            "dryRun",
+            "game",
+            "root",
+            "count",
+            "cleared",
+            "skipped"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "游戏未配置下载路径 / 清理异常"
+        }
+      }
+    },
+    "GET /api/auto-update/status": {
+      "method": "GET",
+      "path": "/api/auto-update/status",
+      "auth": "login",
+      "description": "自动更新配置（脱敏，githubToken 不返回只给 hasGithubToken）与运行状态。status.enabled 表示当前真的有监控在跑；mode=none 表示未启用。lastCheck 可能为 null。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "config": {
+              "$ref": "#/$defs/AutoUpdateConfig"
+            },
+            "status": {
+              "$ref": "#/$defs/AutoUpdateStatus"
+            }
+          },
+          "required": [
+            "ok",
+            "config",
+            "status"
+          ]
+        }
+      }
+    },
+    "POST /api/auto-update/config": {
+      "method": "POST",
+      "path": "/api/auto-update/config",
+      "auth": "login",
+      "description": "写入自动更新独立配置（server/update/auto-update-config.json）并重启监控。**只认 enabled/mode/interval 三个字段**；githubRepo/githubBranch/githubToken 从已有配置继承，前端提交也不覆盖。interval 缺省沿用旧值或 3600；mode 缺省沿用旧值或 watch。响应 autoUpdate 为脱敏后的新配置。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "description": "watch / git / github"
+          },
+          "interval": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "检查间隔秒（数字/数字字符串）"
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "autoUpdate": {
+              "$ref": "#/$defs/AutoUpdateConfig"
+            }
+          },
+          "required": [
+            "ok",
+            "autoUpdate"
+          ]
+        }
+      }
+    },
+    "POST /api/auto-update/check": {
+      "method": "POST",
+      "path": "/api/auto-update/check",
+      "auth": "login",
+      "description": "手动触发一次 GitHub 更新检查：**仅 enabled=true 且 mode=github 支持**（否则 400）；发现新版本只记 lastCheck.result=available（带 latestSha），不下载不应用。返回 {check: lastCheck| null}。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "check": {
+              "$ref": "#/$defs/LastCheck",
+              "nullable": true
+            }
+          },
+          "required": [
+            "ok",
+            "check"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "仅 github 模式支持手动检查"
+        }
+      }
+    },
+    "POST /api/auto-update/apply": {
+      "method": "POST",
+      "path": "/api/auto-update/apply",
+      "auth": "login",
+      "description": "应用已检测到的新版本：**仅 github 模式且 lastCheck.result===\"available\" 且有 latestSha** 才执行（否则 400，不擅自重新检测）。updated 时 2 秒后自动重启。返回 {check: lastCheck|null}。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "check": {
+              "$ref": "#/$defs/LastCheck",
+              "nullable": true
+            }
+          },
+          "required": [
+            "ok",
+            "check"
+          ]
+        },
+        "400": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            },
+            "error": {
+              "type": "string",
+              "description": "失败原因（中文文案）"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "description": "仅 github 模式支持手动更新 / 没有已检测到的新版本（请先检查）"
+        }
+      }
+    },
+    "POST /api/auto-update/restart": {
+      "method": "POST",
+      "path": "/api/auto-update/restart",
+      "auth": "login",
+      "description": "手动触发重启（不依赖文件变更检测）：计划 2 秒后重启，响应 message 固定提示。",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "message": {
+              "type": "string",
+              "description": "「2 秒后重启」"
+            }
+          },
+          "required": [
+            "ok",
+            "message"
+          ]
+        }
+      }
+    }
+  }
 }
