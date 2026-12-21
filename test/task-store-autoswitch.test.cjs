@@ -15,7 +15,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const log = makeLog("task-store-autoswitch");
-const store = require("../server/lib/download-task-store.js");
+const store = require("../server/features/download/download-task-store.js");
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "task-switch-"));

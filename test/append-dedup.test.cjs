@@ -14,7 +14,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 
 const log = makeLog("append-dedup");
-const downloader = require(path.join(__dirname, "..", "server", "lib", "downloader.js"));
+const downloader = require(path.join(__dirname, "..", "server", "features", "download", "downloader.js"));
 
 /** 测试用 modId 提取：取 URL 末尾数字（避免依赖 GameBanana API 网络） */
 const extract = (u) => { const m = String(u || "").match(/(\d+)\s*$/); return m ? m[1] : ""; };

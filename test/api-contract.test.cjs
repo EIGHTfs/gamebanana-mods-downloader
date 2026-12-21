@@ -2,7 +2,7 @@
 // test/api-contract.test.cjs —— API 契约门禁（阶段 3）
 //
 // 三件事（缺一不可）：
-//   1. 契约自检：shared/api-contract.json 结构合法、与 server/routes/*.js 实际注册路由集合一致；
+//   1. 契约自检：shared/api-contract.json 结构合法、与 server/features/*/ 路由文件实际注册路由集合一致；
 //   2. 真实 handler 响应校验：逐条调用路由表里的真实 handler（mock req/res），用真实响应体比对契约：
 //      - 响应状态码必须在 responses 里声明过；
 //      - 对象默认闭集：出现未声明字段失败；required 缺失失败；类型 / enum / nullable 不匹配失败；
@@ -48,7 +48,7 @@ const SANDBOX_BROWSE = path.join(SANDBOX, "browse");
 const REPO_JSON_DIR = path.join(ROOT, "json");
 const REPO_MAPPING_DIR = path.join(ROOT, "mapping");
 const REPO_CONFIG_FILE = path.join(ROOT, "server", "config.json");
-const REPO_AUTO_UPDATE_FILE = path.join(ROOT, "server", "update", "auto-update-config.json");
+const REPO_AUTO_UPDATE_FILE = path.join(ROOT, "server", "shared", "update", "auto-update-config.json");
 const REPO_AUTO_UPDATE_STATE_FILE = path.join(ROOT, ".auto-update-state.json");
 const SANDBOX_AUTO_UPDATE_FILE = path.join(SANDBOX_UPDATES, "auto-update-config.json");
 const SANDBOX_AUTO_UPDATE_STATE_FILE = path.join(SANDBOX, ".auto-update-state.json");
@@ -74,7 +74,7 @@ writeSandboxFile("mapping/Wuthering Waves.json", JSON.stringify({ roles: { Chisa
 writeSandboxFile("server/config.json", "{}");
 writeSandboxFile("browse/ModsA/a.png", Buffer.from("89504e470d0a1a0a", "hex"));
 writeSandboxFile("browse/ModsB/readme.txt", "not an image");
-writeSandboxFile("server/update/.keep.json", "{}");
+writeSandboxFile("server/shared/update/.keep.json", "{}");
 
 // 环境变量必须在 require server 模块之前设置（模块加载时解析路径）
 process.env.DATA_DIR = SANDBOX_SERVER;
@@ -206,25 +206,25 @@ childProcess.execFile = function patchedExecFile(command, args, options, callbac
   return originalExecFile.call(childProcess, command, args, options, callback);
 };
 
-const settingsRoutes = require(path.join(ROOT, "server", "routes", "settings.js"));
+const settingsRoutes = require(path.join(ROOT, "server", "features", "settings", "settings.js"));
 // 认证路由（登录/登出/状态/改密）走框架层唯一实现（server/app.js 也走同一份 buildAuthRegistry）
-const core = require(path.join(ROOT, "server", "core", "index.js"));
+const core = require(path.join(ROOT, "server", "shared", "infra", "index.js"));
 const cfg = require(path.join(ROOT, "server", "config"));
-const { buildAuthRegistry, createAuthHandler } = require(path.join(ROOT, "server", "routes", "auth-framework.js"));
-const credRoutes = require(path.join(ROOT, "server", "routes", "cred.js"));
-const gamesRoutes = require(path.join(ROOT, "server", "routes", "games.js"));
-const searchRoutes = require(path.join(ROOT, "server", "routes", "search.js"));
-const downloadRoutes = require(path.join(ROOT, "server", "routes", "download.js"));
-const hashRoutes = require(path.join(ROOT, "server", "routes", "hashindex.js"));
-const browseRoutes = require(path.join(ROOT, "server", "routes", "browse.js"));
-const dataRoutes = require(path.join(ROOT, "server", "routes", "data.js"));
-const mergeRoutes = require(path.join(ROOT, "server", "routes", "merge.js"));
-const autoUpdateRoutes = require(path.join(ROOT, "server", "routes", "auto-update.js"));
+const { buildAuthRegistry, createAuthHandler } = require(path.join(ROOT, "server", "features", "auth", "auth-framework.js"));
+const credRoutes = require(path.join(ROOT, "server", "features", "auth", "cred.js"));
+const gamesRoutes = require(path.join(ROOT, "server", "features", "games", "games.js"));
+const searchRoutes = require(path.join(ROOT, "server", "features", "search", "search-route.js"));
+const downloadRoutes = require(path.join(ROOT, "server", "features", "download", "download.js"));
+const hashRoutes = require(path.join(ROOT, "server", "features", "hashindex", "hashindex.js"));
+const browseRoutes = require(path.join(ROOT, "server", "features", "browse", "browse.js"));
+const dataRoutes = require(path.join(ROOT, "server", "features", "backup", "data.js"));
+const mergeRoutes = require(path.join(ROOT, "server", "features", "merge", "merge.js"));
+const autoUpdateRoutes = require(path.join(ROOT, "server", "features", "update", "auto-update.js"));
 
-const GameBananaApi = require(path.join(ROOT, "server", "lib", "GameBananaApi.js"));
-const downloader = require(path.join(ROOT, "server", "lib", "downloader.js"));
-const hashIndex = require(path.join(ROOT, "server", "lib", "hash-index.js"));
-const autoUpdate = require(path.join(ROOT, "server", "update", "index.js"));
+const GameBananaApi = require(path.join(ROOT, "server", "features", "games", "GameBananaApi.js"));
+const downloader = require(path.join(ROOT, "server", "features", "download", "downloader.js"));
+const hashIndex = require(path.join(ROOT, "server", "features", "hashindex", "hash-index.js"));
+const autoUpdate = require(path.join(ROOT, "server", "shared", "update", "index.js"));
 
 const authDeps = { sendJson: core.sendJson, readBody: core.readBody, cfg, auth: core.auth };
 const authRegistry = buildAuthRegistry(authDeps);
@@ -232,7 +232,7 @@ const authRoutes = createAuthHandler(authDeps);   // (req,res,url)=>boolean，�
 
 // 对齐 server/app.js 的鉴权初始化：会话文件落沙箱、cookie 名来自 prefix helper。
 // 门禁直调路由表、不启动 app.js，所以这里补同一份 init（否则 cookieName 是默认 token 而非生产值）。
-require(path.join(ROOT, "server", "core", "index.js")).auth.init({
+require(path.join(ROOT, "server", "shared", "infra", "index.js")).auth.init({
   sessionFile: path.join(SANDBOX_JSON, "sessions.json"),
   cookieName: cookieName("session"),
 });
@@ -633,7 +633,7 @@ loggedTest(log, "契约自检：schema 子集合规、端点与路由表一致�
   assert.deepEqual(
     { onlyInCode, onlyInContract },
     { onlyInCode: [], onlyInContract: [] },
-    `契约与 server/routes 注册路由不一致：\n只在代码里: ${onlyInCode.join(", ")}\n只在契约里: ${onlyInContract.join(", ")}`
+    `契约与 server/features 注册路由不一致：\n只在代码里: ${onlyInCode.join(", ")}\n只在契约里: ${onlyInContract.join(", ")}`
   );
   assert.equal(registeredSet.size, contractKeys.length, "路由/契约端点数不一致");
 

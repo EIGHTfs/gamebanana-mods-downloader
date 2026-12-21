@@ -5,10 +5,10 @@ const assert = require("node:assert/strict");
 const log = makeLog("smoke");
 
 loggedTest(log, "cjs-bootstrap 让 server .js 以 CJS 加载（否则 ESM 父目录报 ERR_REQUIRE_ESM）", async () => {
-  const mapping = require("../server/lib/mapping.js");
+  const mapping = require("../server/features/games/mapping.js");
   log.info("mapping.buildTargetDir = " + typeof mapping.buildTargetDir);
   assert.equal(typeof mapping.buildTargetDir, "function");
-  const organize = require("../server/lib/organize.js");
+  const organize = require("../server/features/download/organize.js");
   log.info("organize.organizeDir = " + typeof organize.organizeDir);
   assert.equal(typeof organize.organizeDir, "function");
 });

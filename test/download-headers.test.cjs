@@ -18,7 +18,7 @@ const path = require("path");
 const http = require("node:http");
 
 const log = makeLog("download-headers");
-const downloader = require(path.join(__dirname, "..", "server", "lib", "downloader.js"));
+const downloader = require(path.join(__dirname, "..", "server", "features", "download", "downloader.js"));
 
 loggedTest(log, "下载请求头：UA 取配置 GameBananaUserAgent；带 cookie 被 403 时去 cookie 重试成功", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-dlua-"));

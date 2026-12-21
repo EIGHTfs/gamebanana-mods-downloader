@@ -10,12 +10,12 @@
 // ============================================================
 "use strict";
 require("./helpers/test-log.cjs");
-require("../server/lib/cjs-bootstrap.cjs");
+require("../server/shared/infra/cjs-bootstrap.cjs");
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { planForAppend } = require("../server/lib/downloader");
+const { planForAppend } = require("../server/features/download/downloader");
 
 // 便携的 extractModId：只看数字尾巴，不依赖 GameBanana 网络/数据
 function extractModId(u) {

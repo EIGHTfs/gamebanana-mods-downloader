@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const log = makeLog("GameBanana-role-category");
-const GameBananaApi = require("../server/lib/GameBananaApi");
+const GameBananaApi = require("../server/features/games/GameBananaApi");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -69,7 +69,7 @@ loggedTest(log, "角色缓存数据：json/role/*.json 可归一化为 {name,url
 });
 
 loggedTest(log, "接线：角色搜索走 /api/role-mods（分类抓取），不再用关键词搜索", () => {
-  const search = fs.readFileSync(path.join(ROOT, "server", "routes", "search.js"), "utf8");
+  const search = fs.readFileSync(path.join(ROOT, "server", "features", "search", "search-route.js"), "utf8");
   assert.ok(/"GET \/api\/role-mods": roleMods\(api\)/.test(search), "search.js 应注册 /api/role-mods");
   assert.ok(search.includes("fetchModsByCategory"), "roleMods 应走按分类抓取");
   const ui = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
@@ -80,7 +80,7 @@ loggedTest(log, "接线：角色搜索走 /api/role-mods（分类抓取），不
 });
 
 loggedTest(log, "接线：关键词搜索功能保留（端点 + 前端入口仍在）", () => {
-  const search = fs.readFileSync(path.join(ROOT, "server", "routes", "search.js"), "utf8");
+  const search = fs.readFileSync(path.join(ROOT, "server", "features", "search", "search-route.js"), "utf8");
   assert.ok(/"GET \/api\/keyword-search": keywordSearch\(api\)/.test(search), "/api/keyword-search 应保留（浏览器扩展也用）");
   const ui = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
   assert.ok(ui.includes('$("#kwSearchBtn").addEventListener("click", keywordSearch)'), "关键词搜索按钮监听应保留");
@@ -88,7 +88,7 @@ loggedTest(log, "接线：关键词搜索功能保留（端点 + 前端入口仍
 });
 
 loggedTest(log, "接线：设置页「搜索游戏」→ /api/GameBanana-search-games 候选填入表单", () => {
-  const routes = fs.readFileSync(path.join(ROOT, "server", "routes", "games.js"), "utf8");
+  const routes = fs.readFileSync(path.join(ROOT, "server", "features", "games", "games.js"), "utf8");
   assert.ok(routes.includes('apiPath("search-games")'), "games.js 应注册 apiPath(\"search-games\") 路由");
   assert.ok(routes.includes("GameBananaApi.searchGames"), "应调用 GameBananaApi.searchGames");
   const html = fs.readFileSync(path.join(ROOT, "web", "index.html"), "utf8");

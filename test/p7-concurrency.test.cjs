@@ -6,7 +6,7 @@
 // ============================================================
 "use strict";
 require("./helpers/test-log.cjs");
-require("../server/lib/cjs-bootstrap.cjs");
+require("../server/shared/infra/cjs-bootstrap.cjs");
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -22,7 +22,7 @@ function freshDownloader(dataDir) {
   for (const k of Object.keys(require.cache)) {
     if (k.includes("/server/")) delete require.cache[k];
   }
-  return require("../server/lib/downloader");
+  return require("../server/features/download/downloader");
 }
 
 // ---------- setConcurrency 单元测试 ----------
@@ -68,7 +68,7 @@ test("setConcurrency: NaN/undefined → 1", () => {
 // 调大 → 空闲消费者立即醒来多开；调小 → 消费者自动等待
 
 test("消费者模型: MAX_CONCURRENCY = 32 且用于消费者池启动", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "server", "lib", "downloader.js"), "utf8");
+  const src = fs.readFileSync(path.join(__dirname, "..", "server", "features", "download", "downloader.js"), "utf8");
 
   // 1. MAX_CONCURRENCY 常量 = 32
   const match = src.match(/const MAX_CONCURRENCY\s*=\s*(\d+)/);
@@ -89,7 +89,7 @@ test("消费者模型: MAX_CONCURRENCY = 32 且用于消费者池启动", () => 
 });
 
 test("消费者模型: 旧设计已移除（不再按初始 concurrency 启动消费者）", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "server", "lib", "downloader.js"), "utf8");
+  const src = fs.readFileSync(path.join(__dirname, "..", "server", "features", "download", "downloader.js"), "utf8");
 
   // 旧设计：for (let i = 0; i < Math.max(1, concurrency); i++)
   // 新设计：for (let i = 0; i < MAX_CONCURRENCY; i++)

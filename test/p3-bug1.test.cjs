@@ -17,12 +17,12 @@ process.on("exit", () => {
 const log = makeLog("p3-bug1");
 
 // 2026-10-11 修：utils/index-html → lib/index-html
-const indexHtml = require("../server/lib/index-html");
-const hashIndex = require("../server/lib/hash-index");
-const DOWNLOADER_SRC = fs.readFileSync(path.join(__dirname, "..", "server", "lib", "downloader.js"), "utf8");
+const indexHtml = require("../server/features/hashindex/index-html");
+const hashIndex = require("../server/features/hashindex/hash-index");
+const DOWNLOADER_SRC = fs.readFileSync(path.join(__dirname, "..", "server", "features", "download", "downloader.js"), "utf8");
 
 loggedTest(log, "bug#1 接线：downloader require hash-index + finalizeHtmls 调 ingestModDir（批量延迟落盘）", () => {
-  assert.match(DOWNLOADER_SRC, /require\("\.\/hash-index"\)/, "downloader 应 require hash-index");
+  assert.match(DOWNLOADER_SRC, /require\("\.\.\/hashindex\/hash-index"\)/, "downloader 应 require hash-index");
   // 2026-10-12：收尾改为「批量期间只更新内存 + 结束后统一落盘」——每目录写一次索引会写几十 GB
   assert.match(DOWNLOADER_SRC, /hashIndex\.ingestModDir\(finalDir,\s*\{\s*deferSave:\s*true\s*\}\)/, "finalizeHtmls 应以 deferSave 调 ingestModDir");
   assert.match(DOWNLOADER_SRC, /hashIndex\.flushDirtyGames\(\)/, "收尾结束应统一 flushDirtyGames 落盘");

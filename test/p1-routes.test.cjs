@@ -1,5 +1,5 @@
 // test/p1-routes.test.cjs —— P1 路由拆分回归：
-//   1) 10 个 routes/*.js 的注册清单与拆分前 app.js 完全一致（防丢路由/改路径）
+//   1) 10 个路由文件（server/features/*/）的注册清单与拆分前 app.js 完全一致（防丢路由/改路径）
 //   2) bug#6 cleanCookie / bug#2 isBrowsableDir / bug#3 readBody 单测
 const { makeLog, loggedTest } = require("./helpers/test-log.cjs");
 const assert = require("node:assert/strict");
@@ -9,8 +9,21 @@ const log = makeLog("p1-routes");
 // 2026-10-11 改：模板化后路由表由 createRoute 的闭包持有，外部无从核对；
 //   工厂现已把解析后的表挂到返回值上（routeHandler.routes，只读），因此直接读表即可——
 //   不再需要伪造 api 对象去拦截 route/routePublic 调用（旧写法在表式范式下收集到 0 条）。
+// 路由文件已随目录重组迁入 server/features/<feature>/，按功能名映射到新位置
+const ROUTE_FILES = {
+  settings: "../server/features/settings/settings.js",
+  cred: "../server/features/auth/cred.js",
+  games: "../server/features/games/games.js",
+  search: "../server/features/search/search-route.js",
+  download: "../server/features/download/download.js",
+  hashindex: "../server/features/hashindex/hashindex.js",
+  browse: "../server/features/browse/browse.js",
+  data: "../server/features/backup/data.js",
+  merge: "../server/features/merge/merge.js",
+  "auto-update": "../server/features/update/auto-update.js"
+};
 function collect(file) {
-  const mod = require("../server/routes/" + file);
+  const mod = require(ROUTE_FILES[file]);
   const pick = (h) => (h && Array.isArray(h.routes) ? h.routes.map((e) => e.method + " " + e.pattern) : []);
   const authed = pick(mod);              // module.exports = createRoute({...})
   const pub = pick(mod && mod.public);   // module.exports.public = createRoute({...})
@@ -31,12 +44,12 @@ const EXPECT = {
   "auto-update": { pub: [], authed: ["GET /api/auto-update/status", "POST /api/auto-update/config", "POST /api/auto-update/check", "POST /api/auto-update/apply", "POST /api/auto-update/restart"] }
 };
 
-// 认证路由（登录/登出/状态/改密）自 2026-12-21 起统一走框架层 route/routes-auth.js（经 auth-framework 适配，
+// 认证路由（登录/登出/状态/改密）自 2026-12-21 起统一走框架层 shared/framework/routes-auth.js（经 auth-framework 适配，
 //   与 iwara 同一份实现）；原先散在 routes/auth.js 与 settings.js 的重复实现已删。
 function collectAuthFramework() {
-  const core = require("../server/core/index.js");
+  const core = require("../server/shared/infra/index.js");
   const cfg = require("../server/config");
-  const { buildAuthRegistry } = require("../server/routes/auth-framework.js");
+  const { buildAuthRegistry } = require("../server/features/auth/auth-framework.js");
   const registry = buildAuthRegistry({ sendJson: core.sendJson, readBody: core.readBody, cfg, auth: core.auth });
   const keys = [];
   for (const e of registry.routes || []) keys.push(e.method + " " + (e.pattern || e.path));
@@ -69,7 +82,7 @@ loggedTest(log, "路由注册清单与拆分前一致（共 62 条）", async ()
 
 // ---------- bug#6 ----------
 // 2026-10-11 修：utils/http → http/http-utils（模板化改造后模块归位）
-const { cleanCookie, readBody } = require("../server/http/http-utils");
+const { cleanCookie, readBody } = require("../server/shared/infra/http-utils");
 loggedTest(log, "bug#6 cleanCookie 清洗三种脏形态", () => {
   assert.equal(cleanCookie("sess=abc; rmc=def"), "sess=abc; rmc=def");   // 纯串原样
   assert.equal(cleanCookie('{"cookie":"sess=abc"}'), "sess=abc");         // JSON 脏值 unwrap
@@ -80,7 +93,7 @@ loggedTest(log, "bug#6 cleanCookie 清洗三种脏形态", () => {
 
 // ---------- bug#2 ----------
 // 2026-10-11 修：utils/path-safe → http/path-safe
-const { isBrowsableDir, isBlocked } = require("../server/http/path-safe");
+const { isBrowsableDir, isBlocked } = require("../server/shared/infra/path-safe");
 loggedTest(log, "bug#2 isBrowsableDir 黑名单（系统目录拉黑，其余放行）", () => {
   // 系统目录 → 拉黑
   assert.equal(isBrowsableDir("/etc"), false);

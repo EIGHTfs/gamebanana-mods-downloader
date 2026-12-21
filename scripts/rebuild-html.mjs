@@ -2,7 +2,7 @@
 // ============================================================
 // scripts/rebuild-html.mjs —— 一次性重建 description.html（**手动调用的薄壳**）
 //
-// 实现全部在 server/lib/rebuild-html.js（与「重建索引」接口共用同一份，避免两套逻辑）。
+// 实现全部在 server/features/hashindex/rebuild-html.js（与「重建索引」接口共用同一份，避免两套逻辑）。
 // 本文件只做：参数解析 → 调用库 → 打印汇报。
 //
 // 设计约束（用户 2026-10-12 指定）：
@@ -24,7 +24,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { rebuildHtmls } = require(path.join(ROOT, "server", "lib", "rebuild-html.js"));
+const { rebuildHtmls } = require(path.join(ROOT, "server", "features", "hashindex", "rebuild-html.js"));
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);

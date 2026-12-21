@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const store = require("../server/lib/download-task-store");
+const store = require("../server/features/download/download-task-store");
 
 const log = makeLog("download-task-store");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

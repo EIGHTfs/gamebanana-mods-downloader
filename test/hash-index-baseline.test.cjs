@@ -41,13 +41,13 @@ function canonical(v) {
 
 /** 用临时 json 目录加载一份**全新的** hash-index（清缓存 + 临时环境变量，避免模块级状态串味） */
 function freshIndex(jsonDir) {
-  const modPath = require.resolve("../server/lib/hash-index.js");
+  const modPath = require.resolve("../server/features/hashindex/hash-index.js");
   delete require.cache[modPath];
-  const storePath = require.resolve("../server/lib/jsonl-store.js");
+  const storePath = require.resolve("../server/shared/store/jsonl-store.js");
   delete require.cache[storePath];
   // 2026-10-18：索引存储层也带模块级状态（打开的库句柄），必须一起清，
   //   否则上一个临时目录的库会残留到下一个用例
-  const idxStorePath = require.resolve("../server/lib/index-store.js");
+  const idxStorePath = require.resolve("../server/shared/store/index-store.js");
   delete require.cache[idxStorePath];
   const oldEnv = process.env.GBMD_JSON_DIR;
   process.env.GBMD_JSON_DIR = jsonDir;
@@ -66,7 +66,7 @@ function withTmp(fn) {
   try {
     return fn(root);
   } finally {
-    try { require("../server/lib/index-store.js").closeDb(); } catch (_) {}
+    try { require("../server/shared/store/index-store.js").closeDb(); } catch (_) {}
     try { fs.rmSync(root, { recursive: true, force: true }); } catch (_) {}
   }
 }

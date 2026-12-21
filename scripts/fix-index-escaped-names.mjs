@@ -22,8 +22,8 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { sanitizeName } = require(path.join(ROOT, "server", "lib", "mapping.js"));
-const { writeFileAtomic } = require(path.join(ROOT, "server", "lib", "download-task-store.js"));
+const { sanitizeName } = require(path.join(ROOT, "server", "features", "games", "mapping.js"));
+const { writeFileAtomic } = require(path.join(ROOT, "server", "features", "download", "download-task-store.js"));
 
 const INDEX_DIR = path.join(ROOT, "json", "index");
 const APPLY = process.argv.includes("--apply");

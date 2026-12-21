@@ -12,15 +12,15 @@ const { cookieName } = require("./config/prefix.ts");
 const path = require("path");
 const fs = require("fs");
 
-const { createServer, appLog, sendJson, readBody, createRoute, auth: GameBananaAuth } = require("./core/index.js");
-// 2026-10-11：IO 监测（读/写速率 + 归因），见 lib/io-monitor.js
-const ioMonitor = require("./lib/io-monitor");
+const { createServer, appLog, sendJson, readBody, createRoute, auth: GameBananaAuth } = require("./shared/infra/index.js");
+// 2026-10-11：IO 监测（读/写速率 + 归因），见 features/browse/io-monitor.js
+const ioMonitor = require("./features/browse/io-monitor");
 const cfg = require("./config");
-const downloader = require("./lib/downloader");
-const search = require("./lib/search");
-const hashIndex = require("./lib/hash-index");
-const autoUpdate = require("./update");
-const { readAutoUpdateConfig } = require("./update/auto-update-config.js");
+const downloader = require("./features/download/downloader");
+const search = require("./features/search/search");
+const hashIndex = require("./features/hashindex/hash-index");
+const autoUpdate = require("./shared/update");
+const { readAutoUpdateConfig } = require("./shared/update/auto-update-config.js");
 
 appLog.install();
 
@@ -89,14 +89,14 @@ function serveUserscript(req, res) {
 async function main() {
   // 业务路由（需鉴权）：每个模块导出 createRoute 表
   const modules = [
-    "./routes/settings", "./routes/cred", "./routes/games",
-    "./routes/search", "./routes/download", "./routes/hashindex", "./routes/browse",
-    "./routes/data", "./routes/merge", "./routes/auto-update",
+    "./features/settings/settings", "./features/auth/cred", "./features/games/games",
+    "./features/search/search-route", "./features/download/download", "./features/hashindex/hashindex", "./features/browse/browse",
+    "./features/backup/data", "./features/merge/merge", "./features/update/auto-update",
   ];
-  const authFramework = require("./routes/auth-framework.js");
+  const authFramework = require("./features/auth/auth-framework.js");
   const routes = [
     { prefix: "", handler: userscriptRoute },   // 油猴脚本（公开）
-    // 认证路由（登录/登出/状态/改密）走框架层唯一实现 route/routes-auth.js（经 auth-framework 适配）
+    // 认证路由（登录/登出/状态/改密）走框架层唯一实现 shared/framework/routes-auth.js（经 auth-framework 适配）
     { prefix: "", handler: authFramework.createAuthHandler({ sendJson, readBody, cfg, auth: GameBananaAuth }) },
   ];
   // 认证前放行的路径；未设密码时 framework 会整体放行（首次初始化阶段）
@@ -167,7 +167,7 @@ async function main() {
 // 会话清理：每小时清过期 session（auth 由 framework 提供）
 //runtime-manifest.json file json/sessions.json watch=skip desc=会话持久化（登录态，运行期频繁写）
 // 会话统一放运行态目录 json/（与 iwara 一致）；原先落在 server/ 下，重启/更新时易被当代码处理
-GameBananaAuth.init({ sessionFile: require("./store/json-dir.js").jsonFile("sessions.json"), cookieName: cookieName("session") });
+GameBananaAuth.init({ sessionFile: require("./shared/store/json-dir.js").jsonFile("sessions.json"), cookieName: cookieName("session") });
 GameBananaAuth.startCleanup();
 
 main().catch((e) => {

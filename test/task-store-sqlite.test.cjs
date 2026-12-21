@@ -19,7 +19,7 @@ const path = require("node:path");
 
 const log = makeLog("task-store-sqlite");
 
-const store = require("../server/lib/download-task-store.js");
+const store = require("../server/features/download/download-task-store.js");
 
 /** 建临时数据目录 */
 function tmpDir() {

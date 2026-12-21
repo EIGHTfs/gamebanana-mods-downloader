@@ -12,7 +12,7 @@ const os = require("os");
 const path = require("path");
 
 const log = makeLog("index-html-status");
-const downloader = require(path.join(__dirname, "..", "server", "lib", "downloader.js"));
+const downloader = require(path.join(__dirname, "..", "server", "features", "download", "downloader.js"));
 
 loggedTest(log, "HTML 文件表格状态列：按磁盘真实存在与否输出 已下载/未下载", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-idxhtml-"));

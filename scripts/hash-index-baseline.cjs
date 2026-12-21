@@ -105,7 +105,7 @@ function loadIndex(jsonDir) {
   process.env.GBMD_JSON_DIR = jsonDir;
   let idx;
   try {
-    idx = require("../server/lib/hash-index.js");
+    idx = require("../server/features/hashindex/hash-index.js");
   } finally {
     if (oldEnv === undefined) delete process.env.GBMD_JSON_DIR;
     else process.env.GBMD_JSON_DIR = oldEnv;

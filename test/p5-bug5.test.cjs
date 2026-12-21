@@ -18,8 +18,8 @@ const NEW_PW = "newpass1234";
 const FIRST_PW = "firstpass1";
 const SHORT_PW = "ab";
 
-const CORE = require("../server/core/index.js");
-const { buildAuthRegistry } = require("../server/routes/auth-framework.js");
+const CORE = require("../server/shared/infra/index.js");
+const { buildAuthRegistry } = require("../server/features/auth/auth-framework.js");
 
 /** 取 change-password 的 handler。
  *  2026-12-21：认证路由统一走框架层 route/routes-auth.js（经 auth-framework 适配），

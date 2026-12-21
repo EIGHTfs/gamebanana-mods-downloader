@@ -904,29 +904,7 @@ export type ApiPostSearchSaveResponse = {
   total: number;
 };
 
-/** GET /api/search/export → 200：ndjson 文本，逐行 JSON.parse 后为 {
-  /** meta 标记（仅首行） */
-  _?: string;
-  /** 2（仅首行） */
-  schema?: number;
-  /** search-records（仅首行） */
-  kind?: string;
-  startDate?: string;
-  endDate?: string;
-  contentFilter?: string[];
-  queryTime?: number;
-  count?: number;
-  updatedAt?: number;
-  modId?: string | number;
-  name?: string;
-  author?: string;
-  game?: string;
-  profileUrl?: string;
-  dateAdded?: number;
-  dateModified?: number;
-  dateUpdated?: number;
-  isNsfw?: boolean;
-}[]（响应本身不是 JSON 数组） */
+/** GET /api/search/export → 200：ndjson 文本，逐行 JSON.parse 后为数组元素类型（响应本身不是 JSON 数组） */
 export type ApiGetSearchExportResponse = {
   /** meta 标记（仅首行） */
   _?: string;

@@ -1,6 +1,6 @@
 // test/index-store.test.cjs —— 2026-10-18 新增（索引存储层：SQLite 优先、JSONL 回落）
 //
-// 定位：`server/lib/index-store.js` 是 jsonl-store 两个入口的 **drop-in 替代**
+// 定位：`server/shared/store/index-store.js` 是 jsonl-store 两个入口的 **drop-in 替代**
 //   （readIndex / writeIndexAtomic，签名与返回结构一致）⇒ 本测试只钉两件事：
 //   ① **等价性**：同一批记录经库写读回来，与经 JSONL 写读回来**逐条逐字段一致**
 //   ② **行级增量**：改 1 条只动 1 行（这正是本次改造的收益来源；原来要重写整个游戏文件）
@@ -14,11 +14,11 @@ const os = require("node:os");
 const path = require("node:path");
 
 const log = makeLog("index-store");
-// 2026-10-18：默认后端已改为 JSONL（实测索引换 SQLite 反而慢，见 lib/index-store.js 的 sqliteEnabled 注释）。
+// 2026-10-18：默认后端已改为 JSONL（实测索引换 SQLite 反而慢，见 server/shared/store/index-store.js 的 sqliteEnabled 注释）。
 //   本文件测的是 **SQLite 后端本体**，所以显式开启；另有一条用例专门断言「默认走 JSONL」。
 process.env.GBMD_INDEX_BACKEND = "sqlite";
-const store = require("../server/lib/index-store.js");
-const jsonlStore = require("../server/lib/jsonl-store.js");
+const store = require("../server/shared/store/index-store.js");
+const jsonlStore = require("../server/shared/store/jsonl-store.js");
 
 const AVAILABLE = store.isAvailable();
 

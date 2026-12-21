@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 
 const log = makeLog("io-monitor");
-const io = require(path.join(__dirname, "..", "server", "lib", "io-monitor.js"));
+const io = require(path.join(__dirname, "..", "server", "features", "browse", "io-monitor.js"));
 
 loggedTest(log, "meter：站点在创建时固定（抓到本测试文件），按 label+站点聚合字节与次数", () => {
   io.reset();

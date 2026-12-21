@@ -16,8 +16,8 @@
 "use strict";
 
 const path = require("node:path");
-require(path.join(__dirname, "..", "server", "lib", "cjs-bootstrap.cjs"));
-const GameBananaApi = require(path.join(__dirname, "..", "server", "lib", "GameBananaApi"));
+require(path.join(__dirname, "..", "server", "shared", "infra", "cjs-bootstrap.cjs"));
+const GameBananaApi = require(path.join(__dirname, "..", "server", "features", "games", "GameBananaApi"));
 
 const argv = process.argv.slice(2);
 const REFRESH = argv.includes("--refresh");

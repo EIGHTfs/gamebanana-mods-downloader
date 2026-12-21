@@ -10,7 +10,7 @@
 //
 // 基准更新（仅在**故意**改 HTML 时）：BUILD_HTML_SHOW=1 node --test test/build-html-baseline.test.cjs
 // 确定性（2026-10-18 修）：buildHtmlContent 用 toLocaleDateString("zh-CN") 渲染日期
-//   （见 server/lib/downloader.js 的 fmtDate），结果**随宿主时区变化** ⇒
+//   （见 server/features/download/downloader.js 的 fmtDate），结果**随宿主时区变化** ⇒
 //   实测同一份夹具：TZ=UTC 得 d5b7bff8…、TZ=Asia/Shanghai 得 d77a827a…，
 //   原基线常量是在别的时区采集的，换台机器就必红。
 //   产品侧按本地时区显示是正确行为，所以在这里**钉死测试时区**，而不是去改产品。
@@ -65,7 +65,7 @@ function fixtures() {
 }
 
 loggedTest(log, "description.html 逐字节基准（拆编排函数前后必须一致）", () => {
-  const { buildHtmlContent } = require("../server/lib/downloader.js");
+  const { buildHtmlContent } = require("../server/features/download/downloader.js");
   assert.equal(typeof buildHtmlContent, "function", "downloader 应导出 buildHtmlContent");
 
   const parts = [];

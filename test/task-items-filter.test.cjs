@@ -9,7 +9,7 @@
 //   与项目既有测试规范一致（只测纯逻辑与可注入项）。
 const { makeLog, loggedTest } = require("./helpers/test-log.cjs");
 const assert = require("node:assert/strict");
-const dl = require("../server/lib/downloader.js");
+const dl = require("../server/features/download/downloader.js");
 
 const log = makeLog("task-items-filter");
 

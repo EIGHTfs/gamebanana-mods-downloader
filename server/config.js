@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const jsonDir = require("./store/json-dir");
+const jsonDir = require("./shared/store/json-dir");
 // config.json 是例外：留在 server/（不随其它运行态 json 迁到 json/）
 // 但「server 在哪」要跟着数据根走：装成 npm 包后 __dirname 是 <...>/node_modules/<pkg>/server，
 //   把配置写进包目录 ⇒ 升级即丢（npm 会整体替换该目录），且包目录可能只读。

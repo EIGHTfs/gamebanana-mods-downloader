@@ -9,7 +9,7 @@ const os = require("os");
 const path = require("path");
 
 const log = makeLog("auto-update-github");
-const au = require("../server/update/index.js");
+const au = require("../server/shared/update/index.js");
 
 // ---------- 1) isExcluded 排除规则 ----------
 loggedTest(log, "isExcluded: 运行态/敏感路径必须排除", () => {
@@ -24,6 +24,7 @@ loggedTest(log, "isExcluded: 运行态/敏感路径必须排除", () => {
     "json/search_task.json",           // 搜索任务
     "json/userdata-manifest.json",     // 用户数据清单（SA6400 权威）
     "server/server.log",               // 日志（.log 后缀）
+    "server/shared/update/auto-update-config.json", // 运行态配置（含 token），不得被远端覆盖
     "gamebanana-mods-downloader.pid",  // PID（.pid 后缀）
     "test/logs/smoke.log",             // 测试日志目录
     "@eaDir",                          // 群晖元数据
@@ -46,12 +47,12 @@ loggedTest(log, "isExcluded: 运行态/敏感路径必须排除", () => {
 loggedTest(log, "isExcluded: 代码/资源路径必须放行", () => {
   const MUST_PASS = [
     "server/app.js",
-    "server/update/index.js",
-    "server/update/routes-auto-update.js",
-    "server/routes/auto-update.js",
+    "server/shared/update/index.js",
+    "server/shared/update/routes-auto-update.js",
+    "server/features/update/auto-update.js",
     "server/config.js",
-    "server/public/index.html",
-    "server/public/app.js",
+    "web/index.html",
+    "web/app.js",
     // 2026-10-11 修：start*.sh 是「重启入口」，2026-10-08 起被显式排除（保护启停脚本不被远端旧版覆盖），
     //   断言随之从「放行」改为「排除」（见下方 MUST_EXCLUDE）。
     "scripts/gen-mapping.js",

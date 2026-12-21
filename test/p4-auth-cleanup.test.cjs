@@ -16,12 +16,12 @@ const TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-p4-"));
 process.env.GBMD_DATA_DIR = TEST_DIR;
 
 // 清除 require 缓存，让 auth.js 用新的 GBMD_DATA_DIR
-// 2026-10-11 修：json-dir 已迁 server/store/、auth 模块实际文件是 server/auth/auth.js
-delete require.cache[require.resolve("../server/store/json-dir")];
-delete require.cache[require.resolve("../server/auth/auth")];
+// 2026-12-21 目录重组：json-dir 在 server/shared/store/、auth 在 server/shared/auth/
+delete require.cache[require.resolve("../server/shared/store/json-dir")];
+delete require.cache[require.resolve("../server/shared/auth/auth")];
 
-const auth = require("../server/auth/auth");
-const fsAsync = require("../server/http/fs-async");
+const auth = require("../server/shared/auth/auth");
+const fsAsync = require("../server/shared/infra/fs-async");
 
 test.after(() => {
   auth.stopCleanup();

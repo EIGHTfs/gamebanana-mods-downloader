@@ -12,11 +12,11 @@ const path = require("node:path");
 const log = makeLog("p2-dedup");
 
 // 2026-10-11 修：utils/index-html → lib/index-html、utils/html → http/html-utils
-const indexHtml = require("../server/lib/index-html");
-const { escapeHtml } = require("../server/http/html-utils");
-const organize = require("../server/lib/organize");
-require("../server/lib/hash-index");   // 加载即验证：parseIndexObj/readIndexObj 来自 utils 无 ReferenceError
-require("../server/lib/incomplete-scan");
+const indexHtml = require("../server/features/hashindex/index-html");
+const { escapeHtml } = require("../server/shared/infra/html-utils");
+const organize = require("../server/features/download/organize");
+require("../server/features/hashindex/hash-index");   // 加载即验证：parseIndexObj/readIndexObj 来自 utils 无 ReferenceError
+require("../server/features/download/incomplete-scan");
 
 loggedTest(log, "parseIndexObj/buildIndexBlock 往返一致（原行为不变）", () => {
   const obj = { schema: 1, name: "test", files: [{ file: "a.zip" }] };

@@ -15,12 +15,12 @@ const log = makeLog("index-jsonl-parity");
 
 /** 用临时 json 目录加载一份**全新的** hash-index（清缓存 + 临时环境变量，避免模块级状态串味） */
 function freshIndex(jsonDir) {
-  const modPath = require.resolve("../server/lib/hash-index.js");
+  const modPath = require.resolve("../server/features/hashindex/hash-index.js");
   delete require.cache[modPath];
-  const storePath = require.resolve("../server/lib/jsonl-store.js");
+  const storePath = require.resolve("../server/shared/store/jsonl-store.js");
   delete require.cache[storePath];
   // 2026-10-18：索引存储层（SQLite 优先）也有模块级库句柄，必须一起清
-  delete require.cache[require.resolve("../server/lib/index-store.js")];
+  delete require.cache[require.resolve("../server/shared/store/index-store.js")];
   const oldEnv = process.env.GBMD_JSON_DIR;
   process.env.GBMD_JSON_DIR = jsonDir;
   try {

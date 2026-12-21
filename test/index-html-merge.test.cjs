@@ -12,7 +12,7 @@ const assert = require("node:assert/strict");
 const log = makeLog("index-html-merge");
 
 loggedTest(log, "mergeHtmlFiles：旧记录只留带下载地址的；新记录同名更新、新名追加、保留旧 hash", () => {
-  const { mergeHtmlFiles } = require("../server/lib/downloader.js");
+  const { mergeHtmlFiles } = require("../server/features/download/downloader.js");
   const existing = {
     files: [
       { file: "old-keep.zip", url: "https://gamebanana.com/dl/1", size: 10, GameBananaMd5: "AAA", hash: "h1" },
@@ -48,7 +48,7 @@ loggedTest(log, "mergeHtmlFiles：旧记录只留带下载地址的；新记录�
 });
 
 loggedTest(log, "mergeHtmlFiles：无旧记录 / 空集合时安全返回", () => {
-  const { mergeHtmlFiles } = require("../server/lib/downloader.js");
+  const { mergeHtmlFiles } = require("../server/features/download/downloader.js");
   assert.deepEqual(mergeHtmlFiles(null, {}), [], "无旧记录且无新文件 ⇒ 空数组");
   const onlyNew = mergeHtmlFiles(undefined, { files: [{ file: "a.zip", url: "u", size: 1 }] });
   assert.equal(onlyNew.length, 1);
@@ -56,7 +56,7 @@ loggedTest(log, "mergeHtmlFiles：无旧记录 / 空集合时安全返回", () =
 });
 
 loggedTest(log, "mergeHtmlImages：GameBananaFile 保留 GameBanana 原名；hash 从旧记录继承（file 或 GameBananaFile 命中）", () => {
-  const { mergeHtmlImages } = require("../server/lib/downloader.js");
+  const { mergeHtmlImages } = require("../server/features/download/downloader.js");
   const existing = {
     images: [
       { file: "a.png", GameBananaFile: "a.png", hash: "hA" },

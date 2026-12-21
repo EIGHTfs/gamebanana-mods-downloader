@@ -197,7 +197,8 @@ function generate() {
     const typeName = endpointTypeName(key);
     if (resp.type === 'ndjson') {
       const lineType = resp.lines ? tsType(resp.lines, '') : 'unknown';
-      lines.push(`/** ${key} → 200：ndjson 文本，逐行 JSON.parse 后为 ${lineType}[]（响应本身不是 JSON 数组） */`);
+      // 注释里不内嵌 lineType：多行对象类型自带 `/** ... */`，会把外层块注释提前闭合，产出非法 .d.ts（TS1127）
+      lines.push(`/** ${key} → 200：ndjson 文本，逐行 JSON.parse 后为数组元素类型（响应本身不是 JSON 数组） */`);
       lines.push(`export type ${typeName} = ${lineType}[];`);
       lines.push('');
       count += 1;

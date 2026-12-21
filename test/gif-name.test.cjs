@@ -3,7 +3,7 @@
 const { makeLog, loggedTest } = require("./helpers/test-log.cjs");
 const assert = require("node:assert/strict");
 const log = makeLog("gif-name");
-const { gifLocalName } = require("../server/lib/downloader");
+const { gifLocalName } = require("../server/features/download/downloader");
 
 loggedTest(log, "gifLocalName：size>0 → 原名_大小MB（同名不同大小 → 不同名，防覆盖）", () => {
   const a = gifLocalName("anigif.gif", 524288, "https://x/a/anigif.gif");   // 0.5MB
