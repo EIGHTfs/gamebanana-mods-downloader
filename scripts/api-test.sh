@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-# scripts/api-test.sh —— gbmd 相关接口全测（读 + 写），验收口径 = 实际 HTTP 实测
+# scripts/api-test.sh —— GameBanana 相关接口全测（读 + 写），验收口径 = 实际 HTTP 实测
 #
 # 为什么要有这个脚本：卡死类问题（收尾索引重写 / /api/task 34MB / 追加去重 O(n×m)）
 #   全部发生在**写接口**上，而只测读接口是测不出来的——本脚本把读接口与写接口一起测，
@@ -8,7 +8,7 @@
 #
 # 用法（网址与密码一律走参数/环境变量，脚本内不写死任何地址与口令）：
 #   scripts/api-test.sh <base-url> [password]           # 例：scripts/api-test.sh http://<本机IP>:8642 '你的密码'
-#   GB_BASE=http://host:8642 GB_PWD=xxx scripts/api-test.sh
+#   GAMEBANANA_BASE=http://host:8642 GAMEBANANA_PWD=xxx scripts/api-test.sh
 #   scripts/api-test.sh <base-url> <password> --update  # 先触发一次自动更新再测（会重启服务）
 #
 # 安全性：写接口只做「导出全量 mod → 原样导入」——全部命中「已在列表」⇒ 追加 0、不产生新下载、
@@ -19,14 +19,14 @@
 # ============================================================
 set -u
 
-BASE="${1:-${GB_BASE:-}}"
-PWD_="${2:-${GB_PWD:-}}"
+BASE="${1:-${GAMEBANANA_BASE:-}}"
+PWD_="${2:-${GAMEBANANA_PWD:-}}"
 DO_UPDATE=0
 for a in "$@"; do [ "$a" = "--update" ] && DO_UPDATE=1; done
 
 if [ -z "$BASE" ] || [ -z "$PWD_" ]; then
   echo "用法: $0 <base-url> [password] [--update]" >&2
-  echo "  或: GB_BASE=<url> GB_PWD=<password> $0" >&2
+  echo "  或: GAMEBANANA_BASE=<url> GAMEBANANA_PWD=<password> $0" >&2
   echo "  网址与密码必须由参数/环境变量提供（脚本内不写死）" >&2
   exit 2
 fi
@@ -63,7 +63,7 @@ check_ms() { # check_ms <耗时字符串> <上限ms> <名称>
   else printf '  ✓ %-38s %s\n' "$name" "$t"; fi
 }
 
-echo "═══ gbmd 接口全测  base=$BASE ═══"
+echo "═══ GameBanana 接口全测  base=$BASE ═══"
 login
 if [ "$DO_UPDATE" = "1" ]; then
   echo "── 触发自动更新（--update）──"

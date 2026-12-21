@@ -1,5 +1,5 @@
 // ============================================================
-// gbmd - 路由：设置（config.json：gbCookie/并发/会话时长/端口/默认下载路径/开关）
+// GameBanana - 路由：设置（config.json：GameBananaCookie/并发/会话时长/端口/默认下载路径/开关）
 // 模板化：createRoute 表式导出（"METHOD /path": handler）
 // ============================================================
 "use strict";
@@ -9,11 +9,11 @@ const cfg = require("../config");
 // 2026-10-11：IO 监测（真实读写速率 + 按来源归因），见 lib/io-monitor.js
 const ioMonitor = require("../lib/io-monitor");
 
-// 脱敏：不回传密码哈希/盐与 gbCookie 明文，用 hasGbCookie 表示是否已配置
+// 脱敏：不回传密码哈希/盐与 GameBananaCookie 明文，用 hasGbCookie 表示是否已配置
 function publicSettings(c) {
-  const { passwordHash, passwordSalt, gbCookie, ...safe } = c;
+  const { passwordHash, passwordSalt, GameBananaCookie, ...safe } = c;
   return Object.assign({}, safe, {
-    hasGbCookie: !!(gbCookie && String(gbCookie).trim())
+    hasGbCookie: !!(GameBananaCookie && String(GameBananaCookie).trim())
   });
 }
 
@@ -24,7 +24,7 @@ module.exports = createRoute({
   },
 
   // POST /api/settings
-  // 设置接口脱敏（不回传 gbCookie 明文）、敏感字段空串跳过不覆盖（留空 = 不改）、
+  // 设置接口脱敏（不回传 GameBananaCookie 明文）、敏感字段空串跳过不覆盖（留空 = 不改）、
   // 支持油猴/手填的「Cookie=...」组合文本。
   "POST /api/settings": async (req, res) => {
     const body = await readBody(req);
@@ -36,8 +36,8 @@ module.exports = createRoute({
     //   这份残缺串一旦写入，会把原本完整的凭证静默覆盖，此后平台恒判未登录
     //   （实测：339 字符 / 6 项 / 无 sess 打会话接口 _bIsLoggedIn=false，换真实浏览器 UA 仍 false）。
     //   故缺 sess 的写入一律拒绝，避免好凭证被坏凭证顶掉且无法回滚。
-    if (typeof body.gbCookie === "string") {
-      const cleaned = cleanCookie(body.gbCookie);
+    if (typeof body.GameBananaCookie === "string") {
+      const cleaned = cleanCookie(body.GameBananaCookie);
       if (cleaned) {
         // 按分号切分逐项比对名称，且要求取到非空值——`sess=`（空值）等同于没有票据，
         // 同时避免把 sessXXX=bad 这类同名前缀项误判成 sess
@@ -50,7 +50,7 @@ module.exports = createRoute({
               return pair.slice(0, eq).trim() === "sess" && pair.slice(eq + 1).trim() !== "";
             });
         if (!hasUsableSess(cleaned)) {
-          const currentHasSess = hasUsableSess(cfgNow.gbCookie);
+          const currentHasSess = hasUsableSess(cfgNow.GameBananaCookie);
           return sendJson(
             res,
             {
@@ -63,30 +63,30 @@ module.exports = createRoute({
             400
           );
         }
-        body.gbCookie = cleaned;
+        body.GameBananaCookie = cleaned;
       }
     }
-    // 2026-09-11 bugfix：GB 会话绑定登录浏览器完整 UA（OS+版本号全部一致），
-    // gbUserAgent 必须允许前端写入，否则 UA 不匹配时 /api/gb-login-status 始终返回未登录
+    // 2026-09-11 bugfix：GameBanana 会话绑定登录浏览器完整 UA（OS+版本号全部一致），
+    // GameBananaUserAgent 必须允许前端写入，否则 UA 不匹配时 /api/GameBanana-login-status 始终返回未登录
     // 2026-09-13：sessionRememberHours=记住设备会话时长（默认720h），允许设置页调整
-    const allowed = ["gbCookie", "gbUserAgent", "downloadConcurrency", "sessionHours", "sessionRememberHours", "port", "defaultDownloadPath", "downloadToggles", "taskListRemoval"];
+    const allowed = ["GameBananaCookie", "GameBananaUserAgent", "downloadConcurrency", "sessionHours", "sessionRememberHours", "port", "defaultDownloadPath", "downloadToggles", "taskListRemoval"];
     for (const k of allowed) {
       if (body[k] === undefined) continue;
-      // 敏感字段（gbCookie）为空串时跳过不覆盖：留空 = 不改
-      if (k === "gbCookie" && String(body[k]).trim() === "") continue;
-      // 2026-11-26 bugfix：gbUserAgent 与 gbCookie 必须成对。GameBanana 会话绑定登录时的完整 UA，
+      // 敏感字段（GameBananaCookie）为空串时跳过不覆盖：留空 = 不改
+      if (k === "GameBananaCookie" && String(body[k]).trim() === "") continue;
+      // 2026-11-26 bugfix：GameBananaUserAgent 与 GameBananaCookie 必须成对。GameBanana 会话绑定登录时的完整 UA，
       //   UA 一变 Cookie 即失效。油猴面板每次打开都会把当前设备 UA 同步上来，于是「PC 上采集的
       //   完整 Cookie」被「手机 UA」顶掉，表现为凭证完好却恒判未登录；用户据此以为会话过期，
       //   再在无 GM_cookie 的环境重新采集，就把凭证彻底写成了残缺串。
       //   但不能一刀切禁止单独改 UA——UA 被无头浏览器污染时需要能改回真实值（同日既有修复）。
       //   故只拦「跨设备类别」的覆盖：桌面 UA ↔ 移动 UA 互顶必然失效；同类别（仅版本号差异
       //   或污染修正）一律放行。
-      if (k === "gbUserAgent") {
+      if (k === "GameBananaUserAgent") {
         const looksMobile = (agentText) => /Mobile|Android|iPhone|iPad|iPod/i.test(String(agentText || ""));
         const incomingAgent = String(body[k] || "");
-        const storedCookie = String(cfgNow.gbCookie || "").trim();
-        const storedAgent = String(cfgNow.gbUserAgent || "");
-        const cookieSubmitted = typeof body.gbCookie === "string" && String(body.gbCookie).trim() !== "";
+        const storedCookie = String(cfgNow.GameBananaCookie || "").trim();
+        const storedAgent = String(cfgNow.GameBananaUserAgent || "");
+        const cookieSubmitted = typeof body.GameBananaCookie === "string" && String(body.GameBananaCookie).trim() !== "";
         const crossesDeviceClass =
           storedCookie && !cookieSubmitted && looksMobile(incomingAgent) !== looksMobile(storedAgent);
         if (crossesDeviceClass) continue;

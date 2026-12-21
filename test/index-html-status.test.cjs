@@ -1,7 +1,7 @@
 // test/index-html-status.test.cjs —— HTML 文件表格「状态」列必须有真实数据来源
 //
 // 背景（2026-10-11 实测）：description.html 的文件表格有 `<th>状态</th>`，但单元格读的是 `f.exists`，
-//   而 f 来自 GB 索引（obj.files[]）、从来没有 exists 字段 ⇒ 该列**恒为空**（表面有表头无数据）。
+//   而 f 来自 GameBanana 索引（obj.files[]）、从来没有 exists 字段 ⇒ 该列**恒为空**（表面有表头无数据）。
 //   修复：接真实数据源——文件是否已落在该 mod 的下载目录（obj.dir）下。
 //
 // 测试隔离：临时目录用 os.tmpdir() + mkdtempSync 派生，不碰真实项目 json/ 与真实下载目录。
@@ -15,15 +15,15 @@ const log = makeLog("index-html-status");
 const downloader = require(path.join(__dirname, "..", "server", "lib", "downloader.js"));
 
 loggedTest(log, "HTML 文件表格状态列：按磁盘真实存在与否输出 已下载/未下载", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-idxhtml-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-idxhtml-"));
   try {
     fs.writeFileSync(path.join(dir, "present.zip"), "x");
     // 忠实于真实数据：obj.dir 是**相对**路径（仅供展示），绝对目录通过第 2 参数传入
     const obj = {
       name: "M", author: "A", game: "G", url: "https://gamebanana.com/mods/1", dir: "G/M",
       files: [
-        { file: "present.zip", size: 1024, gbMd5: "abc" },
-        { file: "missing.zip", size: 2048, gbMd5: "" }
+        { file: "present.zip", size: 1024, GameBananaMd5: "abc" },
+        { file: "missing.zip", size: 2048, GameBananaMd5: "" }
       ],
       images: [], gifs: [], text: ""
     };

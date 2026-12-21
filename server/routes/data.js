@@ -1,8 +1,9 @@
 // ============================================================
-// gbmd - 路由：用户数据备份/恢复（zip 导出/导入，按 userdata-manifest.json 清单）
+// GameBanana - 路由：用户数据备份/恢复（zip 导出/导入，按 userdata-manifest.json 清单）
 // P1 从 app.js 拆分。bug#3：导入体经 readBody 流式落临时文件，不进内存。
 // ============================================================
 "use strict";
+const { prefixed } = require("../config/prefix.ts");
 
 const { createRoute, sendJson, readBody } = require("../core/index.js");
 const fs = require("fs");
@@ -24,7 +25,7 @@ module.exports = createRoute({
     try {
       const buf = await dataBackup.exportZip();
       res.setHeader("Content-Type", "application/zip");
-      res.setHeader("Content-Disposition", `attachment; filename="gbmd-userdata-${new Date().toISOString().slice(0, 10)}.zip"`);
+      res.setHeader("Content-Disposition", `attachment; filename="${prefixed("userdata-")}${new Date().toISOString().slice(0, 10)}.zip"`);
       return res.end(buf);
     } catch (e) {
       return sendJson(res, { ok: false, error: "备份失败: " + (e && e.message || e) }, 500);
@@ -39,7 +40,7 @@ module.exports = createRoute({
     let zipBuf;
     try { zipBuf = Buffer.from(b64, "base64"); }
     catch (e) { return sendJson(res, { ok: false, error: "zip 数据解码失败" }, 400); }
-    const zipPath = path.join(os.tmpdir(), "gbmd-upload-" + Date.now() + ".zip");
+    const zipPath = path.join(os.tmpdir(), prefixed("upload-") + Date.now() + ".zip");
     // 异步写：上传的 zip 可能很大，同步写会阻塞事件循环
     await fsp.writeFile(zipPath, zipBuf);
     try {

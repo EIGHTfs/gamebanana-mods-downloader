@@ -13,7 +13,7 @@
 //
 // 表结构（每行存该条记录的值 JSON，**保持与 jsonl 逐字段等价**，不做字段拆解）：
 //   idx_meta(base TEXT PRIMARY KEY, v TEXT)                              每「基」的元信息
-//   idx_rows(base TEXT, sec TEXT, k TEXT, v TEXT, PRIMARY KEY(base,sec,k)) 三段（gb/local/name）记录
+//   idx_rows(base TEXT, sec TEXT, k TEXT, v TEXT, PRIMARY KEY(base,sec,k)) 三段（GameBanana/local/name）记录
 //   base = 文件名去后缀（如游戏名），sec = 段名，k = 键
 //
 // 回落纪律（与 task-sqlite-store 同款）：

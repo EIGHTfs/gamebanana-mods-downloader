@@ -7,7 +7,7 @@
 //   触发时机：
 //     1) 手动建立 HTML 反查索引时：hash-index.rebuild 全库扫描 description.html 顺带清理
 //        （2026-08-26 定：下载时 prepareMod 不加清理逻辑，避免事多混乱）
-//   找回闭环：移入垃圾桶时保留 GB 原名 → 将来下载该文件真正所属的 mod 时，
+//   找回闭环：移入垃圾桶时保留 GameBanana 原名 → 将来下载该文件真正所属的 mod 时，
 //     downloader 的 trash-restore 按原名从垃圾桶找回并归位到正确目录。
 //   2026-08-26 修复（严重问题：作者更新只保留新版本，旧版本 zip 被误清）：
 //     · 不在列表的文件先按 name-index 反查——命中且 modId 与当前 mod 相同 → 旧版本，
@@ -22,6 +22,8 @@
 //   零依赖（fs/path），供 downloader.js / hash-index.js 复用。
 // ============================================================
 "use strict";
+const { PREFIX } = require("../config/prefix.ts");
+const PART_SUFFIX = "." + PREFIX + ".part";
 
 const fs = require("fs");
 const path = require("path");
@@ -36,7 +38,7 @@ const INDEX_DIR = path.join(JSON_DIR, "index"); // 2026-09-02 按游戏分文件
 
 let nameIndexCache = null; // { at, map } 懒加载 + 缓存（organize 高频调用时避免反复读盘）
 
-// 2026-09-02 索引改为 json/index/<游戏>.json（每文件含 gb/local/name 三块）——
+// 2026-09-02 索引改为 json/index/<游戏>.json（每文件含 GameBanana/local/name 三块）——
 //   合并全部游戏的 name 块作为反查表（原 html-name-index.json 已迁移拆分删除）
 function loadNameIndex() {
   const now = Date.now();
@@ -138,7 +140,7 @@ function organizeDir(modDir, trashDir, modId, relDir) {
   for (const im of obj.images || []) {
     if (im) {
       if (im.file) known.add(String(im.file).toLowerCase());
-      if (im.gbFile) known.add(String(im.gbFile).toLowerCase());
+      if (im.GameBananaFile) known.add(String(im.GameBananaFile).toLowerCase());
     }
   }
   for (const g of obj.gifs || []) {
@@ -163,9 +165,9 @@ function organizeDir(modDir, trashDir, modId, relDir) {
     if (name === "description.html") continue;
     if (name.startsWith(".")) continue; // 隐藏文件（.DS_Store 等）不动
     // part 文件按主文件名判断（断点续传）：主文件在列表 → 保留 part
-    const base = name.endsWith(".gbmd.part") ? name.slice(0, -(".gbmd.part".length)) : name;
+    const base = name.endsWith(PART_SUFFIX) ? name.slice(0, -PART_SUFFIX.length) : name;
     if (known.has(String(base).toLowerCase())) continue; // 本 mod 文件（含历史记录）→ 保留
-    // 2026-08-26 修复：作者更新只保留新版本，旧版本 zip 从 GB 页面消失。
+    // 2026-08-26 修复：作者更新只保留新版本，旧版本 zip 从 GameBanana 页面消失。
     //   ① 反查 name-index：命中且 modId == 当前 mod → 旧版本，保留（下载方追加进 HTML）
     const ownerModId = lookupModId(base);
     if (curModId && ownerModId && ownerModId === curModId) {

@@ -1,17 +1,18 @@
 // ============================================================
-// gbmd - 路由：下载（四步流程 + 任务控制 + 跳过 + 未完成扫描）
+// GameBanana - 路由：下载（四步流程 + 任务控制 + 跳过 + 未完成扫描）
 // P1 从 app.js 拆分。
 // ============================================================
 "use strict";
+const { prefixed } = require("../config/prefix.ts");
 
 const { createRoute, sendJson, readBody } = require("../core/index.js");
 const downloader = require("../lib/downloader");
-const gbApi = require("../lib/gb-api");
+const GameBananaApi = require("../lib/GameBananaApi");
 const incompleteScan = require("../lib/incomplete-scan");
 
 // 模块级 handler 工厂（downloadOrReceive 等）接收 api 依赖对象；
 // 模板化后由 framework + 业务模块在本地组装，工厂函数体保持原样。
-const api = { sendJson, readBody, downloader, gbApi, incompleteScan };
+const api = { sendJson, readBody, downloader, GameBananaApi, incompleteScan };
 
 module.exports = createRoute({
 
@@ -110,23 +111,23 @@ function downloadSelected(api) {
   };
 }
 
-// 导出下载任务为 gbmd-tasks-v1 json（#16-B）
+// 导出下载任务为 GameBanana-tasks-v1 json（#16-B）
 function exportTask(api) {
-  const { sendJson, downloader, gbApi } = api;
+  const { sendJson, downloader, GameBananaApi } = api;
   return (req, res) => {
     try {
       const t = downloader.getTask() || {};
       const seen = new Set();
       const tasks = [];
       const push = (u, name) => {
-        const modId = (() => { try { return String(gbApi.extractModId(u) || "").trim(); } catch (_) { return ""; } })();
+        const modId = (() => { try { return String(GameBananaApi.extractModId(u) || "").trim(); } catch (_) { return ""; } })();
         if (!modId || seen.has(modId)) return;
         seen.add(modId);
         tasks.push({ url: u || "", modId, name: name || "" });
       };
       for (const it of t.items || []) push(it.modUrl || it.url || "", it.modName || it.displayName || "");
       for (const p of t.pendingMods || []) push(p.profileUrl || p.url || "", p.name || "");
-      const taskJson = { schema: "gbmd-tasks-v1", exportedAt: new Date().toISOString(), count: tasks.length, tasks };
+      const taskJson = { schema: prefixed("tasks-v1"), exportedAt: new Date().toISOString(), count: tasks.length, tasks };
       return sendJson(res, { ok: true, taskJson }, 200);
     } catch (e) {
       return sendJson(res, { ok: false, error: e.message || String(e) }, 500);
@@ -134,7 +135,7 @@ function exportTask(api) {
   };
 }
 
-// 导入 gbmd-tasks-v1 json，提取有效链接启动下载任务（#16-B）
+// 导入 GameBanana-tasks-v1 json，提取有效链接启动下载任务（#16-B）
 function importTask(api) {
   const { sendJson, readBody, downloader, incompleteScan } = api;
   return async (req, res) => {

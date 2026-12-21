@@ -1,6 +1,6 @@
 {
   "source": "index.html",
-  "note": "gbmd 特有分片（按 tab-panel class 目录组织）；通用分片在 blueprint/fragments/",
+  "note": "GameBanana 特有分片（按 tab-panel class 目录组织）；通用分片在 blueprint/fragments/",
   "fragments": [
     {
       "file": "head-extra.html",

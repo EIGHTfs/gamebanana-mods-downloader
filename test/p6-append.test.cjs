@@ -17,7 +17,7 @@ const assert = require("node:assert/strict");
 
 const { planForAppend } = require("../server/lib/downloader");
 
-// 便携的 extractModId：只看数字尾巴，不依赖 GB 网络/数据
+// 便携的 extractModId：只看数字尾巴，不依赖 GameBanana 网络/数据
 function extractModId(u) {
   const s = String(u || "");
   const m = s.match(/(\d+)\/?$/);

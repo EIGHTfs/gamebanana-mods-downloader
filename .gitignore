@@ -14,9 +14,9 @@ server/search_cache.json
 server/search_task.json
 /userdata-manifest.json
 # hash 反查：索引改为按游戏分文件存 json/index/（含本地路径、运行态数据，整体忽略不入库）
-#   旧全局 3 文件（gb/local/html-name）首次启动自动迁移拆分后删除，不再使用
+#   旧全局 3 文件（GameBanana/local/html-name）首次启动自动迁移拆分后删除，不再使用
 json/index/
-json/gb-hash-index.json
+json/GameBanana-hash-index.json
 json/local-hash-index.json
 json/html-name-index.json
 node_modules/
@@ -49,8 +49,8 @@ release/
 # 运行态 PID（项目根/项目全称.pid，不入库）
 *.pid
 
-# 所有 gbmd-* 开发/需求/重构文档一律不入库（公开库），本地 docs/ 留底，权威副本在 ai-work-archive/开发者文档/
-docs/gbmd-*.md
+# 所有 GameBanana-* 开发/需求/重构文档一律不入库（公开库），本地 docs/ 留底，权威副本在 ai-work-archive/开发者文档/
+docs/GameBanana-*.md
 
 # 零依赖项目本不需要依赖清单；但发布到 npm 必须有 package.json（bin/files/engines 等元信息），
 # 故只忽略 lock 文件，package.json 入库（不含 dependencies 字段，仍是零依赖实现）。

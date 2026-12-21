@@ -31,7 +31,7 @@ loggedTest(log, "isExcluded: 运行态/敏感路径必须排除", () => {
     "node_modules",                    // 依赖
     ".auto-update-tmp/repo.tar.gz",    // 本模式临时目录
     ".auto-update-state.json",         // 状态文件
-    "release/gbmd.zip",                // 构建产物
+    "release/GameBanana.zip",                // 构建产物
     "dist/x.js",
     // 2026-10-11 修：start*.sh 是「重启入口」，2026-10-08 起被显式排除（保护启停脚本不被远端旧版覆盖）
     "start.sh",
@@ -84,7 +84,7 @@ loggedTest(log, "isExcluded: .log/.pid 只按后缀排除（json/index 是目录
 
 // ---------- 2) copyTreeSafe 沙箱复制 ----------
 loggedTest(log, "copyTreeSafe: 运行态保留 + 代码更新 + 不误删目标多余文件", () => {
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-aut-test-"));
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-aut-test-"));
   try {
     // 源：模拟 tarball 解压出的代码树
     const src = path.join(sandbox, "src");
@@ -138,7 +138,7 @@ loggedTest(log, "copyTreeSafe: 运行态保留 + 代码更新 + 不误删目标�
 });
 
 loggedTest(log, "copyTreeSafe: 嵌套排除（json/index 下所有文件都不复制）", () => {
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-aut-test2-"));
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-aut-test2-"));
   try {
     const src = path.join(sandbox, "src");
     fs.mkdirSync(path.join(src, "json", "index"), { recursive: true });

@@ -35,7 +35,7 @@ const CORPUS = [
   { sha: "4b56497", file: "server/lib/gb-api.js", rule: "R6", tier: "blocker",
     desc: "fetchJsonHeaders 循环后缺兜底 return ⇒ 返回 undefined ⇒ 调用方解构崩溃" },
   { sha: "bdf7032", file: "server/lib/downloader.js", rule: "R9", tier: "blocker",
-    desc: "下载写死 Chrome/120 UA（GB 会话与 UA 绑定 ⇒ 全 403）" },
+    desc: "下载写死 Chrome/120 UA（GameBanana 会话与 UA 绑定 ⇒ 全 403）" },
   { sha: "bdf7032", file: "crx/native-host/host.cjs", rule: "R9", tier: "blocker",
     desc: "native host 写死极简 UA 却带浏览器 cookie" },
   { sha: "a34397c", file: "server/public/fragments/topbar/userscript.html", rule: "R8", tier: "blocker",
@@ -51,7 +51,7 @@ const CORPUS = [
 
 /** 把项目代码子集复制到临时目录（不复制 json/ 数据） */
 function makeSandbox() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-perf-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-perf-"));
   for (const sub of ["server", "crx", "scripts"]) {
     fs.cpSync(path.join(REPO, sub), path.join(dir, sub), { recursive: true });
   }

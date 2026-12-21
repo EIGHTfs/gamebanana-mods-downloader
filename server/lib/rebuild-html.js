@@ -7,7 +7,7 @@
 // 只读本地、不联网：索引对象用 readIndexObj 从现有 HTML 解析出来。
 //
 // 两个可选项（**都默认关**）：
-//   · html —— 重写 HTML（把描述区里的 GB 图片外链换成本地文件名等生成侧修复应用到存量）
+//   · html —— 重写 HTML（把描述区里的 GameBanana 图片外链换成本地文件名等生成侧修复应用到存量）
 //             实测 ≈6.5ms/目录（16k 个目录 ≈1 分 45 秒），轻活，可常开
 //   · md5  —— 补算图片**内容 md5** 写回索引（第三层冗余键）
 //             ⚠️ 重活：要逐个读图片内容，实测收尾读盘 ≈7–8MB/s，曾把 /api/task 拖到无响应
@@ -77,7 +77,7 @@ function fillImageMd5(obj, dir) {
   let n = 0;
   for (const im of (obj && obj.images) || []) {
     if (!im || im.hash) continue;
-    const name = im.file || im.gbFile || "";
+    const name = im.file || im.GameBananaFile || "";
     if (!name) continue;
     const abs = path.join(dir, name);
     if (!fs.existsSync(abs)) continue;

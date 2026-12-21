@@ -12,13 +12,13 @@
 //   迁移失败只告警不阻塞启动 —— 索引读层同时兼容新旧两种格式，缺迁移也能跑。
 //
 // profile（业务语义只在这里；通用读写/校验全在 server/lib/jsonl-store.js）：
-//   gbmd  —— json/index/<游戏名>.json = {game, gb:{}, local:{}, name:{}} 三段 map
+//   GameBanana  —— json/index/<游戏名>.json = {game, GameBanana:{}, local:{}, name:{}} 三段 map
 //   iwara —— json/index/iwara-index.json = {<视频id>: entry} 扁平 map（或 {videos:{...}} 包裹形态）
 //            只迁总表：逐条 <id>.json sidecar 与 json/profile/ 一律不动
 //
 // 用法：
-//   node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile gbmd             # 预演
-//   node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile gbmd --apply     # 执行
+//   node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile GameBanana             # 预演
+//   node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile GameBanana --apply     # 执行
 //   node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile iwara --apply --verify full
 // ============================================================
 "use strict";
@@ -51,11 +51,11 @@ function stableJson(v) {
   return JSON.stringify(v);
 }
 
-// ---------- profile：gbmd ----------
-const GBMD_SECTIONS = ["gb", "local", "name"];
+// ---------- profile：GameBanana ----------
+const GBMD_SECTIONS = ["GameBanana", "local", "name"];
 
-/** gbmd：{game, gb, local, name} → 记录（三个段各展开成若干条 {t,k,v}） */
-function gbmdSplit(obj) {
+/** GameBanana：{game, GameBanana, local, name} → 记录（三个段各展开成若干条 {t,k,v}） */
+function GameBananaSplit(obj) {
   const src = obj && typeof obj === "object" ? obj : {};
   const meta = { schema: 2 };
   const records = [];
@@ -72,8 +72,8 @@ function gbmdSplit(obj) {
   return { meta, records };
 }
 
-/** gbmd：记录 → 原对象（用于 --verify full 的等价性比对） */
-function gbmdJoin(meta, records) {
+/** GameBanana：记录 → 原对象（用于 --verify full 的等价性比对） */
+function GameBananaJoin(meta, records) {
   const out = {};
   for (const k of Object.keys(meta || {})) { if (k !== "schema") out[k] = meta[k]; }
   for (const sec of GBMD_SECTIONS) out[sec] = {};
@@ -128,10 +128,10 @@ function iwaraJoin(meta, records) {
 
 /** 各项目的 profile：match 决定「哪些文件迁」，split/join 决定「怎么拆合」 */
 const PROFILES = {
-  gbmd: {
+  GameBanana: {
     match: (name) => name.endsWith(".json"),   // json/index/<游戏名>.json（.trash 是目录，不会被当文件处理）
-    split: gbmdSplit,
-    join: gbmdJoin
+    split: GameBananaSplit,
+    join: GameBananaJoin
   },
   iwara: {
     // 只迁总表：逐条 <id>.json sidecar 保持旧格式不动（对外按单文件服务，改了没有收益反而增风险）
@@ -145,7 +145,7 @@ const PROFILES = {
  * 执行迁移（CLI 与启动流程共用入口）。
  * @param {object} o
  * @param {string} o.dir        索引目录（如 <项目>/json/index）
- * @param {"gbmd"|"iwara"} o.profile
+ * @param {"GameBanana"|"iwara"} o.profile
  * @param {boolean} [o.dryRun]  默认 true（只出计划）
  * @param {"count"|"full"} [o.verify] 默认 count（只比记录数）；full 额外做对象等价比对
  * @param {string} [o.trashDir] 回收站目录（默认 <dir>/.trash）
@@ -161,7 +161,7 @@ function run(o) {
   const head = {
     ok: false, profile: profileName, dir: opts.dir || "", dryRun, verify: verifyMode
   };
-  if (!profile) return Object.assign(head, { error: "未知 profile：" + profileName + "（可用：gbmd | iwara）" });
+  if (!profile) return Object.assign(head, { error: "未知 profile：" + profileName + "（可用：GameBanana | iwara）" });
   if (!opts.dir) return Object.assign(head, { error: "缺少 --dir" });
   let store;
   try { store = requireStore(); } catch (e) {
@@ -210,11 +210,11 @@ function main() {
       "索引 JSON → JSONL 迁移（默认预演，--apply 才写盘）",
       "",
       "用法:",
-      "  node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile gbmd|iwara [--apply] [--verify full] [--json]",
+      "  node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile GameBanana|iwara [--apply] [--verify full] [--json]",
       "",
       "参数:",
       "  --dir <路径>       索引目录（必填）",
-      "  --profile <名>     gbmd | iwara（必填）",
+      "  --profile <名>     GameBanana | iwara（必填）",
       "  --apply            真正写盘（缺省=只预演）",
       "  --verify count|full  转换后自校验级别（缺省 count=只比记录数）",
       "  --trash <路径>     旧文件回收站目录（缺省 <dir>/.trash）",
@@ -244,4 +244,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { run, PROFILES, stableJson, gbmdSplit, gbmdJoin, iwaraSplit, iwaraJoin, iwaraShape };
+module.exports = { run, PROFILES, stableJson, GameBananaSplit, GameBananaJoin, iwaraSplit, iwaraJoin, iwaraShape };

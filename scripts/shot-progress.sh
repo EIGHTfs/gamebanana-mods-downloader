@@ -6,8 +6,8 @@
 #   每次现推容易漏（实测踩过：漏了 .item-name 与进行中列表，文件名原样露出）。
 #
 # 用法（参数化，不硬编码地址/密码）：
-#   GB_BASE=http://<本机IP>:8642 GB_PWD=<访问密码> bash scripts/shot-progress.sh
-#   GB_OUT=/tmp/shots bash scripts/shot-progress.sh          # 指定输出目录
+#   GAMEBANANA_BASE=http://<本机IP>:8642 GAMEBANANA_PWD=<访问密码> bash scripts/shot-progress.sh
+#   GAMEBANANA_OUT=/tmp/shots bash scripts/shot-progress.sh          # 指定输出目录
 #   bash scripts/shot-progress.sh --redact-blur 10            # 追加参数透传给 page-shot.mjs
 #
 # 打码范围（保留进度可读性）：
@@ -22,9 +22,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BASE="${GB_BASE:?请设置 GB_BASE（例如 http://<本机IP>:8642）}"
-PASS="${GB_PWD:?请设置 GB_PWD（访问密码）}"
-OUT="${GB_OUT:-$(mktemp -d)/gbmd-progress}"
+BASE="${GAMEBANANA_BASE:?请设置 GAMEBANANA_BASE（例如 http://<本机IP>:8642）}"
+PASS="${GAMEBANANA_PWD:?请设置 GAMEBANANA_PWD（访问密码）}"
+OUT="${GAMEBANANA_OUT:-$(mktemp -d)/GameBanana-progress}"
 
 node scripts/page-shot.mjs \
   --base "$BASE" --password "$PASS" \

@@ -19,7 +19,7 @@ let taskPollTimer = null;
 // 会话 cookie 兜底（2026-10-14 实测故障）：
 //   Cookie 按 host 隔离、**不看端口** —— 同一台机器有多个地址（多网卡 IP / 主机名 / zerotier），
 //   换个地址打开就带不上 cookie，前端一遇 401 就跳登录页，表现为「刚登录又要登录」。
-//   实测：gbmd 今天 3 次登录全部签了 30 天、服务端当天未重启，说明丢的不是服务端会话而是 cookie。
+//   实测：GameBanana 今天 3 次登录全部签了 30 天、服务端当天未重启，说明丢的不是服务端会话而是 cookie。
 //   服务端 extractToken() 本就支持 Authorization: Bearer（server/auth/auth.js），
 //   因此登录时把服务端返回的 token 存本地、请求时一并带上：cookie 丢失也能免登录。
 const AUTH_TOKEN_KEY = "auth-token";
@@ -328,7 +328,7 @@ function bindSearchExport() {
       const blob = await r.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "gbmd-search-records-" + new Date().toISOString().slice(0, 10) + ".jsonl";
+      a.download = "GameBanana-search-records-" + new Date().toISOString().slice(0, 10) + ".jsonl";
       a.click();
       URL.revokeObjectURL(a.href);
       $("#searchStatus").textContent = "已导出搜索记录 JSONL";
@@ -477,7 +477,7 @@ function bindKeywordSearch() {
     const st = $("#kwStatus");
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const r = await api("/api/gb-characters?game=" + encodeURIComponent(game));
+        const r = await api("/api/GameBanana-characters?game=" + encodeURIComponent(game));
         if (!r.ok) throw new Error(r.error || "获取失败");
         // 2026-10-08：角色缓存改为对象数组 [{name,url}]，这里只取名字（兼容旧的字符串数组）
         kwRoleChars = (r.characters || []).map((c) => (typeof c === "string" ? c : c.name)).filter(Boolean);
@@ -1012,8 +1012,8 @@ function taskStats(task, doneMap) {
   const stuckOrFailed = (task.items || []).some((it, i) => {
     if (!it || !it.path) return false;
     const rr = doneMap[i];
-    // GB 侧不可用（CDN 404）不计入可重试：批量重试会跳过它，按钮状态要如实反映
-    return (rr && !rr.ok && !rr.skipped && !rr.gbUnavailable) || (!rr && isTaskEnded(task));
+    // GameBanana 侧不可用（CDN 404）不计入可重试：批量重试会跳过它，按钮状态要如实反映
+    return (rr && !rr.ok && !rr.skipped && !rr.GameBananaUnavailable) || (!rr && isTaskEnded(task));
   });
   $("#retryBtn").disabled = !stuckOrFailed;
   const itemsLen = (task.items || []).length;
@@ -1028,17 +1028,17 @@ function taskStats(task, doneMap) {
   //   统计优先用后端摘要给的计数（okCount/skippedCount/failCount），回退到本地结果表。
   const okCount = task.okCount != null ? task.okCount : doneValues.filter((r) => r && r.ok && !r.skipped).length;
   const skipCount = task.skippedCount != null ? task.skippedCount : doneValues.filter((r) => r && r.skipped).length;
-  // 2026-10-12：GB 侧不可用（CDN 404）单列——后端已把它从 failCount 剔除，此处独立展示并单列计数
-  const gbGoneCount = task.gbUnavailableCount != null
-    ? task.gbUnavailableCount
-    : doneValues.filter((r) => r && !r.ok && r.gbUnavailable).length;
+  // 2026-10-12：GameBanana 侧不可用（CDN 404）单列——后端已把它从 failCount 剔除，此处独立展示并单列计数
+  const GameBananaGoneCount = task.GameBananaUnavailableCount != null
+    ? task.GameBananaUnavailableCount
+    : doneValues.filter((r) => r && !r.ok && r.GameBananaUnavailable).length;
   const failCount = task.failCount != null
     ? task.failCount
-    : doneValues.filter((r) => r && !r.ok && !r.gbUnavailable).length;
+    : doneValues.filter((r) => r && !r.ok && !r.GameBananaUnavailable).length;
   let metaText = `${done}/${total} 项 | 成功 ${okCount} | 失败 ${failCount}`;
   if (skipCount) metaText += ` | 跳过 ${skipCount}`;
-  if (gbGoneCount) metaText += ` | 🌐 GB 侧不可用 ${gbGoneCount}`;
-  return { total, done, pct, metaText, okCount, skipCount, failCount, gbGoneCount };
+  if (GameBananaGoneCount) metaText += ` | 🌐 GameBanana 侧不可用 ${GameBananaGoneCount}`;
+  return { total, done, pct, metaText, okCount, skipCount, failCount, GameBananaGoneCount };
 }
 
 // 进度条 + 任务 meta 文本
@@ -1134,8 +1134,8 @@ function rowResultState(r) {
   if (!r) return null;
   if (r.skipped) return { cls: "ok", icon: "⏭", statusText: r.exists ? "已存在（跳过）" : "已忽略" };
   if (r.ok) return { cls: "ok", icon: "✓", statusText: "成功" };
-  // 2026-10-12：GB 侧文件不可用（CDN 404）单独标注——不是本侧故障，批量重试会跳过
-  if (r.gbUnavailable) return { cls: "fail", icon: "🌐", statusText: "GB 侧不可用（源站已取不到，重试无效）" };
+  // 2026-10-12：GameBanana 侧文件不可用（CDN 404）单独标注——不是本侧故障，批量重试会跳过
+  if (r.GameBananaUnavailable) return { cls: "fail", icon: "🌐", statusText: "GameBanana 侧不可用（源站已取不到，重试无效）" };
   return { cls: "fail", icon: "✗", statusText: r.error || "失败" };
 }
 
@@ -1248,7 +1248,7 @@ function groupHtml(g, gi, rows) {
 
 // 2026-09-13：下载列表分组折叠（默认展开）。折叠状态按组 key 存 localStorage，
 //   每次 renderTask 渲染后调用 applyGroupCollapsedState 恢复；点击表头切换。
-const GROUP_COLLAPSE_KEY = "gbmd_group_collapsed";
+const GROUP_COLLAPSE_KEY = "GameBanana_group_collapsed";
 function loadCollapsedGroups() {
   try { return new Set(JSON.parse(localStorage.getItem(GROUP_COLLAPSE_KEY) || "[]")); }
   catch (_) { return new Set(); }
@@ -1284,7 +1284,7 @@ function bindTheme() {
   const apply = () => {
     const night = document.documentElement.getAttribute("data-theme") === "night";
     btn.textContent = night ? "☀️ 白天" : "🌙 夜间";
-    try { localStorage.setItem("gbmd-theme", night ? "night" : "day"); } catch (_) {}
+    try { localStorage.setItem("GameBanana-theme", night ? "night" : "day"); } catch (_) {}
   };
   btn.addEventListener("click", () => {
     const night = document.documentElement.getAttribute("data-theme") === "night";
@@ -1359,7 +1359,7 @@ function bindSettingsGames() {
     setStatus(st, "搜索中…", "");
     box.style.display = "none";
     try {
-      const r = await api("/api/gb-search-games?q=" + encodeURIComponent(q) + "&perpage=10");
+      const r = await api("/api/GameBanana-search-games?q=" + encodeURIComponent(q) + "&perpage=10");
       if (!r.ok) throw new Error(r.error || "搜索失败");
       const list = r.candidates || [];
       if (!list.length) { setStatus(st, "没有匹配的游戏", "err"); return; }
@@ -1385,7 +1385,7 @@ function bindSettingsGames() {
     if (!id || id <= 0) { setStatus(st, "请输入香蕉网游戏 id", "err"); return; }
     setStatus(st, "获取中…", "");
     try {
-      const r = await api("/api/gb-game-info?id=" + id);
+      const r = await api("/api/GameBanana-game-info?id=" + id);
       if (!r.ok) throw new Error(r.error || "获取失败");
       window.__addGameInfo = r.info;
       $("#addGameName").textContent = `游戏名：${r.info.name}（香蕉网 id ${id}）`;
@@ -1423,8 +1423,8 @@ function bindSettingsCookie() {
   const saveBtn = $("#saveCookieBtn");
   if (saveBtn) saveBtn.addEventListener("click", async () => {
     const payload = {
-      gbCookie: $("#cookieInput").value.trim(),
-      gbUserAgent: navigator.userAgent
+      GameBananaCookie: $("#cookieInput").value.trim(),
+      GameBananaUserAgent: navigator.userAgent
     };
     try {
       const r = await api("/api/settings", "POST", payload);
@@ -1555,8 +1555,8 @@ function bindSettingsTaskIO() {
 
 /** 设置-密码/数据备份恢复 */
 function bindSettingsSecurity() {
-  const gbLoginBtn = $("#loginCheckBtn");
-  if (gbLoginBtn) gbLoginBtn.addEventListener("click", checkGbLoginStatus);
+  const GameBananaLoginBtn = $("#loginCheckBtn");
+  if (GameBananaLoginBtn) GameBananaLoginBtn.addEventListener("click", checkGbLoginStatus);
   checkGbLoginStatus();
   $("#changePwdBtn").addEventListener("click", async () => {
     const pwd = $("#newPwd").value;
@@ -1585,7 +1585,7 @@ function bindSettingsSecurity() {
       const blob = await r.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "gbmd-userdata-" + new Date().toISOString().slice(0, 10) + ".zip";
+      a.download = "GameBanana-userdata-" + new Date().toISOString().slice(0, 10) + ".zip";
       a.click();
       URL.revokeObjectURL(a.href);
       st.textContent = "✅ 已导出用户数据 zip（含全部清单文件）";
@@ -1635,13 +1635,13 @@ function bindSettingsHashQuery() {
       const r = await api("/api/hash-query?hash=" + encodeURIComponent(h));
       if (!r.ok) throw new Error(r.error || "查询失败");
       if (!r.found) {
-        st.textContent = "未找到（试试：压缩包 GB 页面 MD5 / 图片原始短名，或先「重建索引」）";
+        st.textContent = "未找到（试试：压缩包 GameBanana 页面 MD5 / 图片原始短名，或先「重建索引」）";
         st.className = "status err";
         res.innerHTML = "";
         return;
       }
       const isLocal = r.source === "local";
-      const srcLabel = isLocal ? "✅ 本地表命中" : (r.source === "html" ? "ℹ️ HTML 表命中（按 GB 原名反查）" : "ℹ️ GB 表命中（此 mod 未在本机下载）");
+      const srcLabel = isLocal ? "✅ 本地表命中" : (r.source === "html" ? "ℹ️ HTML 表命中（按 GameBanana 原名反查）" : "ℹ️ GameBanana 表命中（此 mod 未在本机下载）");
       st.textContent = srcLabel + "（" + (r.file.kind === "image" ? "图片" : "文件") + "）";
       st.className = isLocal ? "status ok" : "status";
       const rel = (r.modDir || "").split("/").slice(-4).join("/");
@@ -1652,7 +1652,7 @@ function bindSettingsHashQuery() {
         '<div class="hint">🔗 <a href="' + esc(r.mod.url || "") + '" target="_blank">' + esc(r.mod.url || "") + "</a></div>" +
         (isLocal ? '<div class="hint">📁 本地目录：<code>' + esc(rel) + "</code></div>" : "") +
         '<div class="hint">文件：<code>' + esc(r.file.name || "") + "</code>" +
-        (r.file.gbMd5 ? "（MD5: <code>" + esc(r.file.gbMd5) + "</code>）" : "") + "</div>" +
+        (r.file.GameBananaMd5 ? "（MD5: <code>" + esc(r.file.GameBananaMd5) + "</code>）" : "") + "</div>" +
         (!isLocal && r.mod.url
           ? '<div class="row mt"><button id="hashDlBtn" type="button" class="primary">⬇ 下载此 mod</button><span class="hint" id="hashDlStatus"></span></div>'
           : "");
@@ -1703,8 +1703,8 @@ function bindSettingsHashQuery() {
         if (s && s.running) { setTimeout(poll, 1500); return; }
         const gInfo = (s && s.games && s.games[game]) || null;
         st.textContent = game
-          ? `✅ 「${game}」索引已重建：GB 表 ${gInfo ? gInfo.gb : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条`
-          : "✅ 索引已重建：GB 表 " + (s ? s.gb : "?") + " 条，本地表 " + (s ? s.local : "?") + " 条（" + (s ? s.htmls : "?") + " 个 HTML）";
+          ? `✅ 「${game}」索引已重建：GameBanana 表 ${gInfo ? gInfo.GameBanana : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条`
+          : "✅ 索引已重建：GameBanana 表 " + (s ? s.GameBanana : "?") + " 条，本地表 " + (s ? s.local : "?") + " 条（" + (s ? s.htmls : "?") + " 个 HTML）";
         st.className = "status ok";
         if (doScan) { try { await runScanIncomplete(); } catch (_) { /* 扫描失败 */ } }
       };
@@ -1719,7 +1719,7 @@ function bindSettingsHashQuery() {
       const st = $("#hashStatus");
       if (st) {
         const gCount = s.games ? Object.keys(s.games).length : 0;
-        st.textContent = "索引：GB 表 " + (s.gb || 0) + " 条 / 本地表 " + (s.local || 0) + " 条" +
+        st.textContent = "索引：GameBanana 表 " + (s.GameBanana || 0) + " 条 / 本地表 " + (s.local || 0) + " 条" +
           (gCount ? `（${gCount} 个游戏）` : "") + (s.running ? "，重建中…" : "");
         st.className = "status";
       }
@@ -1727,7 +1727,7 @@ function bindSettingsHashQuery() {
   }).catch(() => { /* 获取索引状态失败 */ });
 }
 
-/** 设置-GB表模糊搜索 */
+/** 设置-GameBanana表模糊搜索 */
 function bindSettingsHashSearch() {
   async function hashSearch() {
     const q = String($("#hashSearchInput").value || "").trim();
@@ -1739,12 +1739,12 @@ function bindSettingsHashSearch() {
       const r = await api("/api/hash-index-search?q=" + encodeURIComponent(q));
       if (!r.ok) throw new Error(r.error || "搜索失败");
       if (!r.count) {
-        st.textContent = "GB 表中无匹配（试试其他关键词，或先「重建索引」覆盖全部已下载 mod）";
+        st.textContent = "GameBanana 表中无匹配（试试其他关键词，或先「重建索引」覆盖全部已下载 mod）";
         st.className = "status";
         res.innerHTML = "";
         return;
       }
-      st.textContent = "✅ 命中 " + r.count + " 个 mod（GB 表）";
+      st.textContent = "✅ 命中 " + r.count + " 个 mod（GameBanana 表）";
       st.className = "status ok";
       res.innerHTML = r.results.map((m) =>
         '<div class="mm-mis">📦 <b>' + esc(m.modName) + '</b> by ' + esc(m.author) +
@@ -1831,7 +1831,7 @@ async function checkGbLoginStatus() {
   el.textContent = "检测中…";
   if (btn) btn.disabled = true;
   try {
-    const r = await api("/api/gb-login-status");
+    const r = await api("/api/GameBanana-login-status");
     updateGbUserBadge(r);
     el.textContent = fmtGbLoginBlock(r);
     el.className = "login-detect " + (r.warnLevel === "expired" || !r.loggedIn || !r.cookieSet ? "err" : (r.warnLevel === "warn" ? "warn" : "ok"));
@@ -1843,7 +1843,7 @@ async function checkGbLoginStatus() {
   }
 }
 
-// 2026-09-01：顶部时间前面显示当前登录的用户名（复用 /api/gb-login-status 的 username）
+// 2026-09-01：顶部时间前面显示当前登录的用户名（复用 /api/GameBanana-login-status 的 username）
 // 2026-09-01 参照 iwara updateIwaraUserBadge：r 可传入复用（检测按钮点完直接刷新），否则自取
 async function updateGbUserBadge(r) {
   const el = $("#UserBadge");
@@ -1857,23 +1857,23 @@ async function updateGbUserBadge(r) {
     el.className = "sub header-stack " + cls;
   };
   try {
-    if (!r) r = await api("/api/gb-login-status");
+    if (!r) r = await api("/api/GameBanana-login-status");
     const name = r.username || "";
     const remain = fmtGbLoginRemain(r);
     // 顶部两行：第一行用户名（加粗样式），第二行剩余天数（嵌套 span 只填文本）
     if (!r || !r.cookieSet) {
-      setStack("未配置凭证", "需粘贴 Cookie", "gb-user-err");
+      setStack("未配置凭证", "需粘贴 Cookie", "GameBanana-user-err");
       el.title = "设置页粘贴 GameBanana Cookie（sess+rmc）";
       return;
     }
     if (r.warnLevel === "expired" || !r.loggedIn) {
-      setStack(r.warnLevel === "expired" ? "已过期" : "未登录", remain, "gb-user-err");
+      setStack(r.warnLevel === "expired" ? "已过期" : "未登录", remain, "GameBanana-user-err");
       el.title = r.detail || "GameBanana Cookie 已过期，请重新复制";
     } else if (r.warnLevel === "warn") {
-      setStack(name || "已登录", "⚠️ " + remain, "gb-user-warn");
+      setStack(name || "已登录", "⚠️ " + remain, "GameBanana-user-warn");
       el.title = r.profileUrl || "GameBanana 已登录用户";
     } else {
-      setStack(name || "已登录", remain, "gb-user-ok");
+      setStack(name || "已登录", remain, "GameBanana-user-ok");
       el.title = r.profileUrl || "GameBanana 已登录用户";
     }
   } catch (_) {
@@ -1891,7 +1891,7 @@ async function loadSettings() {
     // 2026-09-02 默认下载位置同样挂目录选择（path-picker.js 小模块一行接入，幂等）
     if (defPathEl && window.PathPicker) PathPicker.attach(defPathEl);
     // 2026-08-26：设置里不要并发数（只在「下载进度」页改）——不再回填 dlConcurrency
-    // 2026-09-01 后端脱敏：不回传 gbCookie 明文，改用 hasGbCookie 提示 + dataset.filled 只填一次
+    // 2026-09-01 后端脱敏：不回传 GameBananaCookie 明文，改用 hasGbCookie 提示 + dataset.filled 只填一次
     const cookieEl = $("#cookieInput");
     if (cookieEl && cookieEl.dataset.filled !== "1" && !cookieEl.value.trim()) {
       cookieEl.placeholder = settings.hasGbCookie
@@ -2014,7 +2014,7 @@ function bindMappingGameSelect() {
     en.disabled = true; zh.disabled = true; en.value = ""; zh.value = "";
     wh.innerHTML = '<option value="">— 加载中 —</option>';
     try {
-      const r = await api("/api/gb-warehouses?game=" + encodeURIComponent(game));
+      const r = await api("/api/GameBanana-warehouses?game=" + encodeURIComponent(game));
       if (!r.ok) throw new Error(r.error || "获取失败");
       wh.innerHTML = '<option value="">— 请选择仓库 —</option>' +
         (r.warehouses || []).map((w) =>
@@ -2092,7 +2092,7 @@ async function loadGbCharacters(force) {
   const st = $("#mmAddStatus");
   if (!game) return;
   if (st) { setStatus(st, force ? "从香蕉网重新获取角色列表…" : "加载角色列表…", ""); }
-  const qs = "/api/gb-characters?game=" + encodeURIComponent(game) + (force ? "&refresh=1" : "");
+  const qs = "/api/GameBanana-characters?game=" + encodeURIComponent(game) + (force ? "&refresh=1" : "");
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await api(qs);

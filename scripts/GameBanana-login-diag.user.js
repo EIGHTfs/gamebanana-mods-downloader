@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         GB 登录诊断工具
-// @namespace    gbmd-diag
+// @name         GameBanana 登录诊断工具
+// @namespace    GameBanana-diag
 // @version      1.0.0
-// @description  诊断 GB 登录态：UA / cookie / v13 UiConfig 实测结果，一键复制全部
+// @description  诊断 GameBanana 登录态：UA / cookie / v13 UiConfig 实测结果，一键复制全部
 // @author       EIGHTfs
 // @match        https://gamebanana.com/*
 // @match        https://www.gamebanana.com/*
@@ -15,11 +15,11 @@
     "use strict";
 
     function addBtn() {
-        if (document.getElementById("gb-diag-btn")) return;
+        if (document.getElementById("GameBanana-diag-btn")) return;
         const btn = document.createElement("button");
-        btn.id = "gb-diag-btn";
+        btn.id = "GameBanana-diag-btn";
         btn.textContent = "🔍 诊断";
-        btn.title = "GB 登录诊断";
+        btn.title = "GameBanana 登录诊断";
         Object.assign(btn.style, {
             position: "fixed", right: "14px", bottom: "80px", zIndex: 2147483647,
             width: "48px", height: "48px", borderRadius: "50%", border: "none",
@@ -31,10 +31,10 @@
     }
 
     function showPanel(html) {
-        let el = document.getElementById("gb-diag-panel");
+        let el = document.getElementById("GameBanana-diag-panel");
         if (!el) {
             el = document.createElement("div");
-            el.id = "gb-diag-panel";
+            el.id = "GameBanana-diag-panel";
             Object.assign(el.style, {
                 position: "fixed", left: "10px", right: "10px", top: "10px",
                 zIndex: 2147483647, maxHeight: "90vh", overflow: "auto",
@@ -57,9 +57,9 @@
                 }
                 GM_cookie.list({}, (cookies, error) => {
                     if (error) { resolve({ text: document.cookie, source: "document.cookie", error: String(error) }); return; }
-                    const gb = (cookies || []).filter(c => c && c.domain && c.domain.includes("gamebanana.com"));
-                    const list = gb.map(c => c.name + "=" + c.value).filter(Boolean);
-                    resolve({ text: list.join("; "), source: "GM_cookie(" + gb.length + "个)", cookies: gb });
+                    const GameBanana = (cookies || []).filter(c => c && c.domain && c.domain.includes("gamebanana.com"));
+                    const list = GameBanana.map(c => c.name + "=" + c.value).filter(Boolean);
+                    resolve({ text: list.join("; "), source: "GM_cookie(" + GameBanana.length + "个)", cookies: GameBanana });
                 });
             } catch (e) {
                 resolve({ text: document.cookie, source: "document.cookie", error: e.message });
@@ -68,7 +68,7 @@
     }
 
     async function runDiag() {
-        const btn = document.getElementById("gb-diag-btn");
+        const btn = document.getElementById("GameBanana-diag-btn");
         if (btn) { btn.textContent = "⏳"; btn.disabled = true; }
 
         const L = [];
@@ -145,15 +145,15 @@
 
         // 组装结果
         const result = L.join("\n");
-        showPanel(result + "\n\n<button id='gb-diag-copy' style='margin-top:8px;padding:8px 16px;border:none;border-radius:6px;background:#2f6fed;color:#fff;cursor:pointer;font-size:14px'>📋 复制全部</button> <button id='gb-diag-close' style='padding:8px 16px;border:none;border-radius:6px;background:#555;color:#fff;cursor:pointer;font-size:14px'>✕ 关闭</button>");
+        showPanel(result + "\n\n<button id='GameBanana-diag-copy' style='margin-top:8px;padding:8px 16px;border:none;border-radius:6px;background:#2f6fed;color:#fff;cursor:pointer;font-size:14px'>📋 复制全部</button> <button id='GameBanana-diag-close' style='padding:8px 16px;border:none;border-radius:6px;background:#555;color:#fff;cursor:pointer;font-size:14px'>✕ 关闭</button>");
 
-        document.getElementById("gb-diag-copy").addEventListener("click", () => {
+        document.getElementById("GameBanana-diag-copy").addEventListener("click", () => {
             if (typeof GM_setClipboard === "function") GM_setClipboard(result, "text");
             else navigator.clipboard.writeText(result).catch(() => {});
-            document.getElementById("gb-diag-copy").textContent = "✅ 已复制";
+            document.getElementById("GameBanana-diag-copy").textContent = "✅ 已复制";
         });
-        document.getElementById("gb-diag-close").addEventListener("click", () => {
-            document.getElementById("gb-diag-panel").remove();
+        document.getElementById("GameBanana-diag-close").addEventListener("click", () => {
+            document.getElementById("GameBanana-diag-panel").remove();
         });
 
         if (btn) { btn.textContent = "🔍"; btn.disabled = false; }

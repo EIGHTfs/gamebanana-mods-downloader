@@ -7,7 +7,7 @@
 //
 // 覆盖：
 //   ① 基线完整性：夹具记录的 sha256 必须与内容重算一致（防手改基线、防悄悄放宽）
-//   ② queryByHash 逐条等价：gb / local / name 三段样本 + 边界（不存在的 key、带/去后缀）
+//   ② queryByHash 逐条等价：GameBanana / local / name 三段样本 + 边界（不存在的 key、带/去后缀）
 //   ③ 脱敏合规：夹具内不得残留机器绝对路径（否则既不能入库、换机也复跑不了）
 //
 // 不覆盖（有意为之，避免假测试）：`searchGb` 的**全库**结果需要 10 万条真实索引才能复现，
@@ -61,7 +61,7 @@ function freshIndex(jsonDir) {
 
 /** 临时 json 目录（含 index/ 子目录），用完整棵删掉 */
 function withTmp(fn) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-hi-baseline-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-hi-baseline-"));
   fs.mkdirSync(path.join(root, "index"), { recursive: true });
   try {
     return fn(root);

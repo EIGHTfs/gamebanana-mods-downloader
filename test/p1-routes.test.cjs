@@ -21,8 +21,8 @@ function collect(file) {
 const EXPECT = {
   auth: { pub: ["POST /api/login", "POST /api/logout"], authed: ["POST /api/change-password"] },
   settings: { pub: ["GET /api/status", "POST /api/status"], authed: ["GET /api/settings", "POST /api/settings", "GET /api/io"] },
-  cred: { pub: [], authed: ["GET /api/gb-login-status", "GET /api/cred"] },
-  games: { pub: [], authed: ["GET /api/games", "POST /api/games", "GET /api/mapping", "POST /api/mapping/add-role", "GET /api/gb-characters", "GET /api/gb-search-games", "GET /api/gb-game-info", "GET /api/gb-warehouses"] },
+  cred: { pub: [], authed: ["GET /api/GameBanana-login-status", "GET /api/cred"] },
+  games: { pub: [], authed: ["GET /api/games", "POST /api/games", "GET /api/mapping", "POST /api/mapping/add-role", "GET /api/GameBanana-characters", "GET /api/GameBanana-search-games", "GET /api/GameBanana-game-info", "GET /api/GameBanana-warehouses"] },
   search: { pub: [], authed: ["GET /api/keyword-search", "GET /api/role-mods", "POST /api/search", "GET /api/search-status", "POST /api/search/stop", "GET /api/search/cache", "POST /api/search/clear", "POST /api/search/import", "POST /api/search/save", "GET /api/search/export"] },
   download: { pub: [], authed: ["POST /api/download", "POST /api/receive", "POST /api/download-selected", "GET /api/task", "POST /api/task/pause", "POST /api/task/resume", "POST /api/task/stop", "POST /api/task/retry-failed", "POST /api/task/concurrency", "POST /api/task/restore-mode", "GET /api/task/restore-mode", "GET /api/task/export", "POST /api/task/import", "POST /api/skip", "POST /api/skip-all-failed", "POST /api/scan-incomplete", "POST /api/scan-incomplete/download", "GET /api/task/items", "GET /api/task/done"] },
   hashindex: { pub: [], authed: ["GET /api/hash-query", "GET /api/hash-index-status", "POST /api/hash-rebuild", "GET /api/hash-index-search"] },

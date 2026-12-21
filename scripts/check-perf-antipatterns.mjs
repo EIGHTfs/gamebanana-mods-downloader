@@ -249,7 +249,7 @@ function R9(file, src, m, add) {
     if (!/Mozilla/.test(mt[1])) continue;
     if (hasWaiver(src, mt.index)) continue;
     add("blocker", "R9", file, lineOf(src, mt.index),
-      `写死 User-Agent（未走配置/调用方）⇒ GB 会话与 UA 绑定，UA 不匹配会被判未登录（历史：下载全 403）`,
+      `写死 User-Agent（未走配置/调用方）⇒ GameBanana 会话与 UA 绑定，UA 不匹配会被判未登录（历史：下载全 403）`,
       src.slice(mt.index, mt.index + 70).replace(/\s+/g, " "));
   }
 }

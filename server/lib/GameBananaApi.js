@@ -1,10 +1,11 @@
 // ============================================================
-// gbmd-v3 - GameBanana API 封装（零依赖，Node 18+ 原生 fetch）
-// 保留自旧项目：resolveMod（带 gbCookie 才能拿到 NSFW/私密 mod 文件列表）、
+// GameBanana v3 - GameBanana API 封装（零依赖，Node 18+ 原生 fetch）
+// 保留自旧项目：resolveMod（带 GameBananaCookie 才能拿到 NSFW/私密 mod 文件列表）、
 // 关键词搜索（Results API）、按时间搜索（Index API）、NSFW 判定。
 // 游戏 id 统一从 json/gamebanana.com.json 读取（config 模块）。
 // ============================================================
 "use strict";
+const { envName } = require("../config/prefix.ts");
 
 const path = require("path");
 const cfg = require("../config");
@@ -13,16 +14,16 @@ const { cleanCookie } = require("../http/http-utils.js");
 const API_BASE = "https://gamebanana.com/apiv11/Mod";
 
 // ---------- 请求限速（2026-12-17）----------
-// 所有 GB API 请求共用一个最小间隔门：相邻两次请求至少隔 MIN_INTERVAL_MS。
+// 所有 GameBanana API 请求共用一个最小间隔门：相邻两次请求至少隔 MIN_INTERVAL_MS。
 // 背景：关键词搜索是「变体 × 12 页」的紧循环（最多 36 次连发、零间隔），角色分类最多
 //   10 页连发；按时间搜索虽有 1s 页间隔，但与其他入口并发时仍会叠加成高频请求。
 //   高频请求既可能触发站点风控，也会让登录凭证更快失效。
 // 用串行排队（gateChain）而非简单的时间戳判断：并发请求也要按顺序间隔发出，
 //   否则多个任务同时启动时会一齐穿过门，等于没限。
-// 间隔可用环境变量 GB_MIN_INTERVAL_MS 覆盖（毫秒，≥0；设 0 即关闭限速）。
+// 间隔可用环境变量 GAMEBANANA_MIN_INTERVAL_MS 覆盖（毫秒，≥0；设 0 即关闭限速）。
 const DEFAULT_MIN_INTERVAL_MS = 1000;
 const MIN_INTERVAL_MS = (() => {
-  const raw = Number(process.env.GB_MIN_INTERVAL_MS);
+  const raw = Number(process.env[envName("MIN_INTERVAL_MS")]);
   return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_MIN_INTERVAL_MS;
 })();
 let lastRequestAt = 0;
@@ -48,10 +49,10 @@ async function waitForRequestGate() {
 }
 
 // ---------- HTTP 工具 ----------
-// GameBanana 登录 cookie（config.json 的 gbCookie），附加到请求头
+// GameBanana 登录 cookie（config.json 的 GameBananaCookie），附加到请求头
 // bug#6 兜底：即使存的是脏值（组合文本/JSON 串）也 unwrap 成纯串
 function configCookie() {
-  return cleanCookie(cfg.readConfig().gbCookie);
+  return cleanCookie(cfg.readConfig().GameBananaCookie);
 }
 
 async function fetchJson(url, opts = {}, retries = 3) {
@@ -63,9 +64,9 @@ async function fetchJson(url, opts = {}, retries = 3) {
 async function fetchJsonHeaders(url, opts = {}, retries = 3) {
   // 过限速门：一次调用只过一次；重试之间沿用下面自带的指数退避（本就 ≥1.2s）
   await waitForRequestGate();
-  // 2026-09-01 UA 改为读 config 的 gbUserAgent（默认 Edge）——GameBanana 会话绑定登录浏览器 UA，
+  // 2026-09-01 UA 改为读 config 的 GameBananaUserAgent（默认 Edge）——GameBanana 会话绑定登录浏览器 UA，
   // 用普通 Chrome UA 会被判定为未登录；此 UA 同时用于登录检测与 NSFW 下载。
-  const configUa = String(cfg.readConfig().gbUserAgent || "").trim();
+  const configUa = String(cfg.readConfig().GameBananaUserAgent || "").trim();
   const headers = Object.assign({
     Accept: "application/json",
     "User-Agent": configUa || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
@@ -158,7 +159,7 @@ function parseProfile(profile, modId) {
     gifs.push({ url: clean, file: fname });
   }
 
-  // 2026-08-26：旧归档版本也要全部下载——GB ProfilePage 的 _aArchivedFiles
+  // 2026-08-26：旧归档版本也要全部下载——GameBanana ProfilePage 的 _aArchivedFiles
   //   记录被替换掉的旧版文件（如 weebovz_..._sfw_7e4c1.rar），下载器一并拉取，
   //   避免用户手里有归档文件却因为「文件名与当前版不同」被跳过/重复下载。
   //   归档文件标记 archived: true（HTML 记录、步骤流程与普通文件一致）。
@@ -216,11 +217,11 @@ async function resolveMod(url) {
     try {
       profile = await fetchJson(`${API_BASE}/${modId}/ProfilePage`);
       if (profile && typeof profile === "object") { profileErr = null; break; }
-      profileErr = new Error("GB ProfilePage 返回异常(非对象): " + url);
+      profileErr = new Error("GameBanana ProfilePage 返回异常(非对象): " + url);
     } catch (e) { profileErr = e; }
     await new Promise((r) => setTimeout(r, 600 * (pTry + 1)));
   }
-  if (!profile || typeof profile !== "object") throw profileErr || new Error("GB ProfilePage 返回异常: " + url);
+  if (!profile || typeof profile !== "object") throw profileErr || new Error("GameBanana ProfilePage 返回异常: " + url);
   return parseProfile(profile, modId);
 }
 
@@ -364,7 +365,7 @@ async function fetchOnePage(gameId, page, signal) {
 }
 
 // ---------- 按角色/分类浏览（2026-08-27）----------
-// GB Index API 支持 _aFilters[Generic_Category]=<catId> 过滤（catId 从
+// GameBanana Index API 支持 _aFilters[Generic_Category]=<catId> 过滤（catId 从
 //   _aSubCategory._sProfileUrl 的 /mods/cats/<id> 提取）。关键词搜索只按标题匹配，
 //   角色分类浏览能拉出该角色全部 mod（如 Jane Doe → cat 30580 → 144 个）。
 async function fetchModsByCategory(gameId, catId, page, perpage = 50) {
@@ -422,7 +423,7 @@ async function fetchRoleCatIds(gameId) {
   return map;
 }
 
-// ---------- 游戏角色列表（GB 获取，2026-08-26）----------
+// ---------- 游戏角色列表（GameBanana 获取，2026-08-26）----------
 // 翻该游戏最新若干页 Mod/Index，收集 _aSubCategory（角色/具体项名，如 Sandrone/Odette）；
 // 合并本地 mapping roles 的英文 key（补全无近期 mod 的角色）。内存缓存 10 分钟。
 const charCache = new Map(); // gameId -> { at, chars: [string] }
@@ -430,7 +431,7 @@ const CHAR_PAGE_CAP = 10; // 最多翻 10 页（500 个最新 mod，足够覆盖
 const CHAR_CACHE_MS = 10 * 60 * 1000;
 // 2026-08-27：角色列表持久化到 json/role/ 文件夹，每个游戏一个 JSON 文件
 //   （文件名 = 游戏名，如 json/role/Genshin Impact.json / json/role/Zenless Zone Zero.json）。
-//   搜索页/设置页复用，默认读文件（不用每次翻 GB 页），设置页按钮手动刷新（forceRefresh）。
+//   搜索页/设置页复用，默认读文件（不用每次翻 GameBanana 页），设置页按钮手动刷新（forceRefresh）。
 const CHAR_CACHE_DIR = path.join(__dirname, "..", "..", "json", "role"); //userdata-manifest.json dir json/role .json 角色缓存
 const LEGACY_CACHE_FILE = path.join(__dirname, "..", "..", "json", "role-cache.json");
 

@@ -1,5 +1,5 @@
 // ============================================================
-// gbmd-v3 - 按时间搜索 mod（自旧项目保留）
+// GameBanana v3 - 按时间搜索 mod（自旧项目保留）
 // 三时间字段（added/modified/updated）OR 逻辑，1 页/秒，
 // 当某页三字段全部早于 startTs 时提前终止。
 // 游戏 id 从 json/gamebanana.com.json 读取。
@@ -8,7 +8,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { fetchOnePage, processPageRecords } = require("./gb-api");
+const { fetchOnePage, processPageRecords } = require("./GameBananaApi");
 const cfg = require("../config");
 
 const jsonDir = require("../store/json-dir"); // 统一引用模板版（B2 合并：lib 版已并入模板源）

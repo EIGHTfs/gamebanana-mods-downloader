@@ -24,7 +24,7 @@ const AVAILABLE = store.isAvailable();
 
 /** 临时 index 目录，用完关库 + 删目录 */
 function withTmp(fn) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-idxstore-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-idxstore-"));
   try {
     return fn(dir);
   } finally {
@@ -36,8 +36,8 @@ function withTmp(fn) {
 /** 一分钟即可看懂的三段记录样本 */
 function sampleRecords() {
   return [
-    { t: "gb", k: "h1", v: { modId: "1", modName: "A", author: "au", game: "G", url: "u1", fileName: "a.zip", gbMd5: "h1" } },
-    { t: "gb", k: "h2", v: { modId: "2", modName: "B", author: "au", game: "G", url: "u2", fileName: "b.zip", gbMd5: "h2" } },
+    { t: "GameBanana", k: "h1", v: { modId: "1", modName: "A", author: "au", game: "G", url: "u1", fileName: "a.zip", GameBananaMd5: "h1" } },
+    { t: "GameBanana", k: "h2", v: { modId: "2", modName: "B", author: "au", game: "G", url: "u2", fileName: "b.zip", GameBananaMd5: "h2" } },
     { t: "local", k: "h1", v: { modDir: "<ROOT_1>/a", file: "a.zip", hash: "h1", kind: "file" } },
     { t: "name", k: "a.zip", v: { modId: "1", fileName: "a.zip", kind: "file" } }
   ];
@@ -93,9 +93,9 @@ loggedTest(log, "行级增量：改 1 条只动 1 行，其余行不重写", () 
     const records = sampleRecords();
     store.writeIndexAtomic(base, { game: "GameB", schema: 2 }, records);
 
-    // 只改 gb/h2 的一个字段
+    // 只改 GameBanana/h2 的一个字段
     const next = records.map((r) => {
-      if (r.t === "gb" && r.k === "h2") return Object.assign({}, r, { v: Object.assign({}, r.v, { modName: "B2" }) });
+      if (r.t === "GameBanana" && r.k === "h2") return Object.assign({}, r, { v: Object.assign({}, r.v, { modName: "B2" }) });
       return r;
     });
     const w = store.writeIndexAtomic(base, { game: "GameB", schema: 2 }, next);
@@ -104,7 +104,7 @@ loggedTest(log, "行级增量：改 1 条只动 1 行，其余行不重写", () 
     assert.equal(w.inserted + w.deleted, 1, "总变更行数必须是 1，而不是整文件重写");
 
     const back = store.readIndex(base);
-    const hit = back.records.find((r) => r.t === "gb" && r.k === "h2");
+    const hit = back.records.find((r) => r.t === "GameBanana" && r.k === "h2");
     assert.equal(hit.v.modName, "B2", "改动要落盘");
   });
 });
@@ -118,7 +118,7 @@ loggedTest(log, "删除：从记录里消失的 key 会被 DELETE 掉", () => {
 
     const next = records.filter((r) => r.k !== "h2");
     const w = store.writeIndexAtomic(base, { game: "GameC", schema: 2 }, next);
-    assert.equal(w.deleted, 1, "只应删掉 gb 段的 h2 这一条");
+    assert.equal(w.deleted, 1, "只应删掉 GameBanana 段的 h2 这一条");
     const back = store.readIndex(base);
     assert.equal(back.records.some((r) => r.k === "h2"), false, "被删的 key 不应再读到");
     assert.equal(back.records.length, next.length, "剩余条数应与写入的一致");

@@ -1,15 +1,16 @@
 // ============================================================
 // GameBanana Mod Downloader - hash 反查（按游戏分文件版，2026-09-02改造）
-//   索引从全局 3 文件（gb/local/html-name）改为「每游戏一个文件」：
-//     json/index/<游戏名>.json  →  { game, gb: {...}, local: {...}, name: {...} }
-//   游戏名 = gb-api fetchGameInfo(gameId)._sName（GB 官方英文名，稳定权威）。
+//   索引从全局 3 文件（GameBanana/local/html-name）改为「每游戏一个文件」：
+//     json/index/<游戏名>.json  →  { game, GameBanana: {...}, local: {...}, name: {...} }
+//   游戏名 = GameBanana API fetchGameInfo(gameId)._sName（GameBanana 官方英文名，稳定权威）。
 //   启动时合并全部游戏文件进内存（查询/搜索跨游戏全库），写入按游戏拆分：
 //     · rebuild(game?)：game 指定 → 只重建该游戏索引；不指定 → 全部游戏
 //     · ingestModDir：下载增量更新该游戏文件（obj.game 定位）
-//   旧全局 3 文件（json/gb-hash-index.json 等）首次启动自动按 game 拆分迁移后删除。
-//   查询：本地表优先（能定位到本地路径），无则查 GB 表（只有线上信息）。
+//   旧全局 3 文件（json/GameBanana hash-index.json 等）首次启动自动按 game 拆分迁移后删除。
+//   查询：本地表优先（能定位到本地路径），无则查 GameBanana 表（只有线上信息）。
 // ============================================================
 "use strict";
+const { prefixed } = require("../config/prefix.ts");
 
 const fs = require("fs");
 const path = require("path");
@@ -22,7 +23,7 @@ const JSON_DIR = process.env.GBMD_JSON_DIR
   : require("../store/json-dir").JSON_DIR;
 const INDEX_DIR = path.join(JSON_DIR, "index"); //userdata-manifest.json dir json/index .json 按游戏拆分的哈希/原名索引
 const LEGACY_FILES = [
-  path.join(JSON_DIR, "gb-hash-index.json"),
+  path.join(JSON_DIR, prefixed("hash-index.json")),
   path.join(JSON_DIR, "local-hash-index.json"),
   path.join(JSON_DIR, "html-name-index.json")
 ];
@@ -33,30 +34,30 @@ const cfg = require("../config"); // 2026-08-30 autoOrganize 开关
 const mapping = require("./mapping"); // 2026-09-02 游戏名→索引文件名复用字符替换映射文件（illegalChars.json）
 const { parseIndexObj, readIndexObj } = require("./index-html");
 // 2026-10-15：索引文件格式由「整文件 JSON」改为 JSONL（追加 O(1)、体积约 -13%、坏行不致命）。
-//   通用读写/迁移在 server/lib/jsonl-store.js（模板下发件），本文件只负责 gbmd 的业务语义：
-//   三段 Map（gb/local/name）↔ 记录 {t:"gb"|"local"|"name", k, v}，以及按游戏分文件的路径换算。
+//   通用读写/迁移在 server/lib/jsonl-store.js（模板下发件），本文件只负责 GameBanana 的业务语义：
+//   三段 Map（GameBanana/local/name）↔ 记录 {t:"GameBanana"|"local"|"name", k, v}，以及按游戏分文件的路径换算。
 //   读：双读（.jsonl 优先，回落旧 .json）；写：只产 .jsonl。
 const jsonlStore = require("./jsonl-store");
 // 2026-10-18：索引存储层（SQLite 优先、JSONL/JSON 回落）。与 jsonl-store 同签名 ⇒ 下面调用点不用分叉。
 const indexStore = require("./index-store");
-const SECTION_NAMES = ["gb", "local", "name"];
+const SECTION_NAMES = ["GameBanana", "local", "name"];
 /** 某游戏的索引「基路径」（不含后缀）：json/index/<sanitize 后的游戏名> */
 function gameIndexBase(game) {
   return path.join(INDEX_DIR, sanitizeGameName(game));
 }
 
 // ---------- 内存表（跨游戏全库合并，查询用）----------
-let gbIndex = new Map();      // hash -> {modId, modName, author, game, url, fileName, gbMd5}
-let localIndex = new Map();   // hash -> {modDir, file, hash, gbMd5}
-let nameIndex = new Map();    // GB 原名(短名/压缩包名) -> {modId, modName, author, game, url, kind}
-// 2026-10-11 新增：**去掉后缀的 GB 原名** -> 同名条目（查询不带后缀时用，如输入 69b46e18405cc 命中 69b46e18405cc.jpg）
+let GameBananaIndex = new Map();      // hash -> {modId, modName, author, game, url, fileName, GameBananaMd5}
+let localIndex = new Map();   // hash -> {modDir, file, hash, GameBananaMd5}
+let nameIndex = new Map();    // GameBanana 原名(短名/压缩包名) -> {modId, modName, author, game, url, kind}
+// 2026-10-11 新增：**去掉后缀的 GameBanana 原名** -> 同名条目（查询不带后缀时用，如输入 69b46e18405cc 命中 69b46e18405cc.jpg）
 //   只存在于内存（不落盘、不进 name 表），由 mergeAll 重建 + ingest 时增量补；首见优先。
 let stemIndex = new Map();
 /** 取名字的「无后缀」形态（小写、去尾部 .ext） */
 function stemOf(name) {
   return String(name || "").toLowerCase().trim().replace(/\.[a-z0-9]+$/i, "");
 }
-let loadedGames = new Map();  // game -> { game, gb: Map, local: Map, name: Map }（每游戏内存副本）
+let loadedGames = new Map();  // game -> { game, GameBanana: Map, local: Map, name: Map }（每游戏内存副本）
 let buildState = { running: false, lastAt: 0, lastMs: 0, error: "" };
 
 // ---------- 文件读写 ----------
@@ -75,7 +76,7 @@ function saveMap(file, map) {
   } catch (_) { return false; }
 }
 
-// 2026-09-02：游戏名来自 gbApi fetchGameInfo(id)._sName（GB 官方英文名，权威稳定）。
+// 2026-09-02：游戏名来自 GameBananaApi fetchGameInfo(id)._sName（GameBanana 官方英文名，权威稳定）。
 //   索引文件名复用 mapping.sanitizeName（走 mapping/illegalChars.json 字符替换映射：
 //   冒号→全角、斜杠→空格等，与下载目录命名规则一致），不再单独写一套下划线替换。
 function sanitizeGameName(g) {
@@ -108,13 +109,13 @@ function loadGameIndexByBase(base, fallbackGame) {
   if (r.format === "jsonl" || r.format === "sqlite") {
     const g = {
       game: r.meta.game || fallbackGame,
-      gb: jsonlStore.mapOf(r.records, "gb"),
+      GameBanana: jsonlStore.mapOf(r.records, "GameBanana"),
       local: jsonlStore.mapOf(r.records, "local"),
       name: jsonlStore.mapOf(r.records, "name")
     };
     // 追加久了会有同键重复行（重下/更新同一 mod 会再追加一次）：重复行超过实时键数 1.5 倍就压缩一次
     //   —— 用手上的 Map 全量重写，结果与旧实现逐键一致。压缩失败不影响本次读取（忽略即可）。
-    const live = g.gb.size + g.local.size + g.name.size;
+    const live = g.GameBanana.size + g.local.size + g.name.size;
     if (live && r.records.length > live * 1.5) {
       try {
         indexStore.writeIndexAtomic(base, { game: g.game, schema: 2 }, mapToRecords(g));
@@ -127,7 +128,7 @@ function loadGameIndexByBase(base, fallbackGame) {
     const obj = r.json || {};
     return {
       game: obj.game || fallbackGame,
-      gb: new Map(Object.entries(obj.gb || {})),
+      GameBanana: new Map(Object.entries(obj.GameBanana || {})),
       local: new Map(Object.entries(obj.local || {})),
       name: new Map(Object.entries(obj.name || {}))
     };
@@ -155,11 +156,11 @@ function mergeInto(globalMap, perGameMap) {
 }
 
 function mergeAll() {
-  gbIndex = new Map();
+  GameBananaIndex = new Map();
   localIndex = new Map();
   nameIndex = new Map();
   for (const g of loadedGames.values()) {
-    mergeInto(gbIndex, g.gb);
+    mergeInto(GameBananaIndex, g.GameBanana);
     mergeInto(localIndex, g.local);
     mergeInto(nameIndex, g.name);
   }
@@ -171,8 +172,8 @@ function mergeAll() {
   }
 }
 
-// ---------- 旧全局文件一次性迁移（json/gb-hash-index.json 等 → json/index/<游戏>.json）----------
-// 旧条目值带 game 字段（gbMeta.game），按 game 拆分；game 缺失归 "unknown"。
+// ---------- 旧全局文件一次性迁移（json/GameBanana hash-index.json 等 → json/index/<游戏>.json）----------
+// 旧条目值带 game 字段（GameBananaMeta.game），按 game 拆分；game 缺失归 "unknown"。
 function migrateLegacy() {
   try { fs.mkdirSync(INDEX_DIR, { recursive: true }); } catch (_) {}
   const hasNew = (() => {
@@ -180,17 +181,17 @@ function migrateLegacy() {
     try { return fs.readdirSync(INDEX_DIR).some((f) => f.endsWith(".json") || f.endsWith(".jsonl")); } catch (_) { return false; }
   })();
   if (hasNew) return;
-  const gb = loadMap(LEGACY_FILES[0]);
+  const GameBanana = loadMap(LEGACY_FILES[0]);
   const local = loadMap(LEGACY_FILES[1]);
   const name = loadMap(LEGACY_FILES[2]);
-  if (!gb.size && !local.size && !name.size) return;
-  const bucket = new Map(); // game(原始名) -> {game, gb, local, name}
+  if (!GameBanana.size && !local.size && !name.size) return;
+  const bucket = new Map(); // game(原始名) -> {game, GameBanana, local, name}
   const getBucket = (game) => {
     const raw = String(game || "unknown").trim() || "unknown"; // 存原始名，文件名才用 sanitize
-    if (!bucket.has(raw)) bucket.set(raw, { game: raw, gb: new Map(), local: new Map(), name: new Map() });
+    if (!bucket.has(raw)) bucket.set(raw, { game: raw, GameBanana: new Map(), local: new Map(), name: new Map() });
     return bucket.get(raw);
   };
-  for (const [k, v] of gb) getBucket(v && v.game).gb.set(k, v);
+  for (const [k, v] of GameBanana) getBucket(v && v.game).GameBanana.set(k, v);
   for (const [k, v] of local) getBucket(v && v.game).local.set(k, v);
   for (const [k, v] of name) getBucket(v && v.game).name.set(k, v);
   let migrated = 0;
@@ -222,7 +223,7 @@ function migrateIndexToJsonl(opts) {
     const mig = require(path.join(__dirname, "..", "..", "scripts", "migrate-json-index-to-jsonl.cjs"));
     return mig.run({
       dir: INDEX_DIR,
-      profile: "gbmd",
+      profile: "GameBanana",
       dryRun: o.dryRun === true,
       verify: o.verify === "full" ? "full" : "count"
     });
@@ -236,7 +237,7 @@ function load() {
   try { migrateLegacy(); } catch (_) {}
   // 2026-10-15：**不再在启动时自动迁移**。读层两种格式都吃（.jsonl 优先、回落旧 .json），
   //   写入只产 .jsonl ⇒ 没迁移过的老部署照样能跑；旧 JSON → JSONL 的一次性转换改为人工执行：
-  //     node scripts/migrate-json-index-to-jsonl.cjs --dir json/index --profile gbmd --apply
+  //     node scripts/migrate-json-index-to-jsonl.cjs --dir json/index --profile GameBanana --apply
   //   （本文件的 migrateIndexToJsonl() 就是这次转换的程序入口，保留供手动/脚本调用。）
   loadedGames = new Map();
   // 2026-10-18：要加载哪些游戏由存储层决定 —— 有库就用库里的 base 列表；
@@ -250,22 +251,22 @@ function load() {
     } catch (_) {}
   }
   mergeAll();
-  return { gb: gbIndex.size, local: localIndex.size, name: nameIndex.size, games: loadedGames.size };
+  return { GameBanana: GameBananaIndex.size, local: localIndex.size, name: nameIndex.size, games: loadedGames.size };
 }
 
 // ---------- 查询（HTML 反查）----------
-// 返回 { source: "local"|"gb"|"html", ... }；找不到返回 null
-// 优先 hash 精确（本地表→GB 表），再按 GB 原名（短名/压缩包名）反查 HTML 索引
-// 2026-08-26：GB 原名查询忽略后缀——输入 "69b46e18405cc" 或 "69b46e18405cc.jpg" 都命中
+// 返回 { source: "local"|"GameBanana"|"html", ... }；找不到返回 null
+// 优先 hash 精确（本地表→GameBanana 表），再按 GameBanana 原名（短名/压缩包名）反查 HTML 索引
+// 2026-08-26：GameBanana 原名查询忽略后缀——输入 "69b46e18405cc" 或 "69b46e18405cc.jpg" 都命中
 function queryByHash(hash) {
   const raw = String(hash || "").trim();
   if (!raw) return null;
   const key = raw.toLowerCase();
   const local = localIndex.get(key);
   if (local) return { source: "local", ...local };
-  const gb = gbIndex.get(key);
-  if (gb) return { source: "gb", ...gb };
-  // HTML 反查：GB 原名（图片短名如 69b46e18405cc.jpg / 压缩包名）
+  const GameBanana = GameBananaIndex.get(key);
+  if (GameBanana) return { source: "GameBanana", ...GameBanana };
+  // HTML 反查：GameBanana 原名（图片短名如 69b46e18405cc.jpg / 压缩包名）
   const byName = nameIndex.get(key);
   if (byName) return { source: "html", ...byName, file: byName.fileName || byName.file || key, kind: byName.kind || "file", modDir: "" };
   // 2026-10-11 修：**忽略已记录名的后缀**再查一次——原来只在「查询带后缀」时补后缀（方向反了，
@@ -286,15 +287,15 @@ function queryByHash(hash) {
   return null;
 }
 
-// ---------- GB 表模糊搜索（2026-08-26：当离线 mod 目录用）----------
-// 按 mod 名/作者 模糊匹配 GB 表，按 modId 去重；标注该 mod 是否本地已下载（本地表命中任一 hash）。
+// ---------- GameBanana 表模糊搜索（2026-08-26：当离线 mod 目录用）----------
+// 按 mod 名/作者 模糊匹配 GameBanana 表，按 modId 去重；标注该 mod 是否本地已下载（本地表命中任一 hash）。
 // 返回 [{modId, modName, author, game, url, fileCount, hasLocal}]
 function searchGb(keyword, gameFilter) {
   const q = String(keyword || "").trim().toLowerCase();
   if (q.length < 2) return [];
   const gf = String(gameFilter || "").trim().toLowerCase();
   const mods = new Map(); // modId -> 聚合
-  for (const info of gbIndex.values()) {
+  for (const info of GameBananaIndex.values()) {
     const name = String(info.modName || "").toLowerCase();
     const author = String(info.author || "").toLowerCase();
     if (!name.includes(q) && !author.includes(q)) continue;
@@ -310,7 +311,7 @@ function searchGb(keyword, gameFilter) {
     m.fileCount++;
     // hasLocal：任一文件 hash 在本地表
     if (!m.hasLocal) {
-      const hk = String(info.gbMd5 || "").toLowerCase().trim();
+      const hk = String(info.GameBananaMd5 || "").toLowerCase().trim();
       if (hk && localIndex.has(hk)) m.hasLocal = true;
     }
   }
@@ -344,18 +345,18 @@ function flushDirtyGames() {
  * @param {{deferSave?: boolean}} [opts] deferSave=true 时只更新内存，由调用方在批量结束后 flushDirtyGames()
  */
 function ingestModDir(modDir, opts) {
-  if (!modDir || !fs.existsSync(path.join(modDir, "description.html"))) return { gbAdded: 0, localAdded: 0 };
+  if (!modDir || !fs.existsSync(path.join(modDir, "description.html"))) return { GameBananaAdded: 0, localAdded: 0 };
   const obj = readIndexObj(modDir);
-  if (!obj) return { gbAdded: 0, localAdded: 0 };
+  if (!obj) return { GameBananaAdded: 0, localAdded: 0 };
 
   const game = obj.game || "unknown";
   let g = loadedGames.get(game);
   if (!g) {
-    g = loadGameFile(game) || { game, gb: new Map(), local: new Map(), name: new Map() };
+    g = loadGameFile(game) || { game, GameBanana: new Map(), local: new Map(), name: new Map() };
     loadedGames.set(game, g);
   }
 
-  const gbMeta = {
+  const GameBananaMeta = {
     modId: obj.modId || (obj.url || "").replace(/^.*mods\/(\d+).*$/, "$1") || "",
     modName: obj.name || "",
     author: obj.author || "",
@@ -363,26 +364,26 @@ function ingestModDir(modDir, opts) {
     url: obj.url || ""
   };
 
-  let gbAdded = 0, localAdded = 0;
+  let GameBananaAdded = 0, localAdded = 0;
 
-  const putGb = (gbMd5, fileName) => {
-    const key = String(gbMd5 || "").toLowerCase().trim();
+  const putGb = (GameBananaMd5, fileName) => {
+    const key = String(GameBananaMd5 || "").toLowerCase().trim();
     if (!key) return;
-    if (!g.gb.has(key)) { g.gb.set(key, { ...gbMeta, fileName, gbMd5: key }); gbAdded++; }
-    if (!gbIndex.has(key)) gbIndex.set(key, { ...gbMeta, fileName, gbMd5: key });
+    if (!g.GameBanana.has(key)) { g.GameBanana.set(key, { ...GameBananaMeta, fileName, GameBananaMd5: key }); GameBananaAdded++; }
+    if (!GameBananaIndex.has(key)) GameBananaIndex.set(key, { ...GameBananaMeta, fileName, GameBananaMd5: key });
   };
-  // 本地表条目同时带 GB 元信息（双表命中时网页能显示 mod 名/作者/游戏/链接）
+  // 本地表条目同时带 GameBanana 元信息（双表命中时网页能显示 mod 名/作者/游戏/链接）
   const putLocal = (hk, fileName, kind) => {
     const key = String(hk || "").toLowerCase().trim();
     if (!key) return;
-    if (!g.local.has(key)) { g.local.set(key, { modDir, file: fileName, hash: key, gbMd5: key, kind, ...gbMeta }); localAdded++; }
-    if (!localIndex.has(key)) localIndex.set(key, { modDir, file: fileName, hash: key, gbMd5: key, kind, ...gbMeta });
+    if (!g.local.has(key)) { g.local.set(key, { modDir, file: fileName, hash: key, GameBananaMd5: key, kind, ...GameBananaMeta }); localAdded++; }
+    if (!localIndex.has(key)) localIndex.set(key, { modDir, file: fileName, hash: key, GameBananaMd5: key, kind, ...GameBananaMeta });
   };
 
   const putName = (name, kind) => {
     const key = String(name || "").toLowerCase().trim();
     if (!key) return;
-    const entry = { modId: gbMeta.modId, modName: gbMeta.modName, author: gbMeta.author, game: gbMeta.game, url: gbMeta.url, fileName: name, kind };
+    const entry = { modId: GameBananaMeta.modId, modName: GameBananaMeta.modName, author: GameBananaMeta.author, game: GameBananaMeta.game, url: GameBananaMeta.url, fileName: name, kind };
     if (!g.name.has(key)) g.name.set(key, entry);
     if (!nameIndex.has(key)) nameIndex.set(key, entry);
     // 2026-10-11：同时登记「无后缀名」形态，供不带后缀的查询命中
@@ -390,19 +391,19 @@ function ingestModDir(modDir, opts) {
     if (st && st !== key && !stemIndex.has(st)) stemIndex.set(st, { ...entry, matchedName: key });
   };
   for (const f of obj.files || []) {
-    putGb(f.gbMd5, f.file);
-    putLocal(f.gbMd5, f.file, "file");
+    putGb(f.GameBananaMd5, f.file);
+    putLocal(f.GameBananaMd5, f.file, "file");
     putLocal(f.hash, f.file, "file");
     putName(f.file, "file");
   }
   for (const im of obj.images || []) {
-    putLocal(im.hash, im.file || im.gbFile || "", "image");
-    putName(im.file || im.gbFile || "", "image");
+    putLocal(im.hash, im.file || im.GameBananaFile || "", "image");
+    putName(im.file || im.GameBananaFile || "", "image");
   }
 
   if (opts && opts.deferSave) dirtyGames.add(game);
   else saveGameFile(game, g);
-  return { gbAdded, localAdded, saved: 1 };
+  return { GameBananaAdded, localAdded, saved: 1 };
 }
 
 // ---------- 重建（2026-09-02 支持按游戏）----------
@@ -412,7 +413,7 @@ function ingestModDir(modDir, opts) {
 // rebuild(game?)：game 指定 → 只重建该游戏；不指定 → 全部已配置游戏（含默认位置子目录）
 // 与旧表合并追加（只增不删）
 // 2026-10-12：rebuild 新增可选动作（**都由调用方显式开启，默认关**）——
-//   opts.html = true → 遍历时顺带重写 description.html（把描述区 GB 图片外链本地化等生成侧修复
+//   opts.html = true → 遍历时顺带重写 description.html（把描述区 GameBanana 图片外链本地化等生成侧修复
 //                      应用到存量；实测 ≈6.5ms/目录，16k 目录 ≈1 分 45 秒，轻活）
 //   opts.md5  = true → 顺便补算图片内容 md5 写回索引（⚠️ 重活：逐个读图片内容，实测读盘 ≈7–8MB/s，
 //                      曾把 /api/task 拖到无响应 ⇒ 默认关，勾了才跑）
@@ -443,7 +444,7 @@ async function rebuild(gameFilter, opts) {
     for (const game of targets) {
       const root = cfg.gameRootOf(game);
       if (!root || !fs.existsSync(root)) continue;
-      let g = loadedGames.get(game) || loadGameFile(game) || { game, gb: new Map(), local: new Map(), name: new Map() };
+      let g = loadedGames.get(game) || loadGameFile(game) || { game, GameBanana: new Map(), local: new Map(), name: new Map() };
 
       const counter = { htmls: 0, steps: 0 };
       await walkDir(root, root, g, counter);
@@ -465,7 +466,7 @@ async function rebuild(gameFilter, opts) {
     buildState.htmlRewritten = htmlRewritten;
     buildState.htmlFailed = htmlFailed;
     buildState.md5Filled = md5Filled;
-    return { ok: true, htmls, htmlRewritten, htmlFailed, md5Filled, gb: gbIndex.size, local: localIndex.size, name: nameIndex.size, games: loadedGames.size, ms: buildState.lastMs };
+    return { ok: true, htmls, htmlRewritten, htmlFailed, md5Filled, GameBanana: GameBananaIndex.size, local: localIndex.size, name: nameIndex.size, games: loadedGames.size, ms: buildState.lastMs };
   } catch (e) {
     buildState.error = e.message || String(e);
     return { ok: false, error: buildState.error };
@@ -505,10 +506,10 @@ async function walkDir(dir, gameRoot, g, counter) {
           }
         }
         rewriteHtmlRelPath(dir, gameRoot);
-        const gbMeta = buildGbMeta(obj);
-        indexModFiles(obj, dir, g, gbMeta);
-        indexMd5DiskImages(dir, g, gbMeta);
-        organizeExternalFiles(dir, gameRoot, gbMeta);
+        const GameBananaMeta = buildGbMeta(obj);
+        indexModFiles(obj, dir, g, GameBananaMeta);
+        indexMd5DiskImages(dir, g, GameBananaMeta);
+        organizeExternalFiles(dir, gameRoot, GameBananaMeta);
       }
     }
     if (++counter.steps % 300 === 0) await new Promise((r) => setImmediate(r));
@@ -531,7 +532,7 @@ function rewriteHtmlRelPath(dir, gameRoot) {
   } catch (_) {}
 }
 
-// 由 HTML 索引块对象构建 GB 元信息
+// 由 HTML 索引块对象构建 GameBanana 元信息
 function buildGbMeta(obj) {
   return {
     modId: obj.modId || (obj.url || "").replace(/^.*mods\/(\d+).*$/, "$1") || "",
@@ -542,36 +543,36 @@ function buildGbMeta(obj) {
   };
 }
 
-// 把 HTML 的 files/images 列表写入 g 的三张索引表（gb/local/name）
-function indexModFiles(obj, dir, g, gbMeta) {
+// 把 HTML 的 files/images 列表写入 g 的三张索引表（GameBanana/local/name）
+function indexModFiles(obj, dir, g, GameBananaMeta) {
   for (const f of obj.files || []) {
-    const key = String(f.gbMd5 || "").toLowerCase().trim();
-    if (key && !g.gb.has(key)) g.gb.set(key, { ...gbMeta, fileName: f.file, gbMd5: key });
+    const key = String(f.GameBananaMd5 || "").toLowerCase().trim();
+    if (key && !g.GameBanana.has(key)) g.GameBanana.set(key, { ...GameBananaMeta, fileName: f.file, GameBananaMd5: key });
     const lk = String(f.hash || "").toLowerCase().trim();
-    if (lk && !g.local.has(lk)) g.local.set(lk, { modDir: dir, file: f.file, hash: lk, gbMd5: key, kind: "file", ...gbMeta });
-    if (key && !g.local.has(key)) g.local.set(key, { modDir: dir, file: f.file, hash: key, gbMd5: key, kind: "file", ...gbMeta });
+    if (lk && !g.local.has(lk)) g.local.set(lk, { modDir: dir, file: f.file, hash: lk, GameBananaMd5: key, kind: "file", ...GameBananaMeta });
+    if (key && !g.local.has(key)) g.local.set(key, { modDir: dir, file: f.file, hash: key, GameBananaMd5: key, kind: "file", ...GameBananaMeta });
     const nk = String(f.file || "").toLowerCase().trim();
-    if (nk && !g.name.has(nk)) g.name.set(nk, { modId: gbMeta.modId, modName: gbMeta.modName, author: gbMeta.author, game: gbMeta.game, url: gbMeta.url, fileName: f.file, kind: "file" });
+    if (nk && !g.name.has(nk)) g.name.set(nk, { modId: GameBananaMeta.modId, modName: GameBananaMeta.modName, author: GameBananaMeta.author, game: GameBananaMeta.game, url: GameBananaMeta.url, fileName: f.file, kind: "file" });
   }
   for (const im of obj.images || []) {
     const lk = String(im.hash || "").toLowerCase().trim();
-    if (lk && !g.local.has(lk)) g.local.set(lk, { modDir: dir, file: im.file || im.gbFile || "", hash: lk, gbMd5: lk, kind: "image", ...gbMeta });
-    const nk = String(im.file || im.gbFile || "").toLowerCase().trim();
-    if (nk && !g.name.has(nk)) g.name.set(nk, { modId: gbMeta.modId, modName: gbMeta.modName, author: gbMeta.author, game: gbMeta.game, url: gbMeta.url, fileName: im.file || im.gbFile || "", kind: "image" });
+    if (lk && !g.local.has(lk)) g.local.set(lk, { modDir: dir, file: im.file || im.GameBananaFile || "", hash: lk, GameBananaMd5: lk, kind: "image", ...GameBananaMeta });
+    const nk = String(im.file || im.GameBananaFile || "").toLowerCase().trim();
+    if (nk && !g.name.has(nk)) g.name.set(nk, { modId: GameBananaMeta.modId, modName: GameBananaMeta.modName, author: GameBananaMeta.author, game: GameBananaMeta.game, url: GameBananaMeta.url, fileName: im.file || im.GameBananaFile || "", kind: "image" });
   }
 }
 
 // 2026-08-26 补全（垃圾桶反查）：旧版下载的 HTML 图片 hash 为空，但磁盘图片是
 //   md5 名（内容 hash）——扫描目录里 md5 名图片文件，用文件名(=内容hash)直接建本地索引，
 //   使垃圾桶里同 hash 的图片（内容 md5 名）也能反查到所属 mod 目录。
-function indexMd5DiskImages(dir, g, gbMeta) {
+function indexMd5DiskImages(dir, g, GameBananaMeta) {
   try {
     const diskFiles = fs.readdirSync(dir);
     for (const dn of diskFiles) {
       const dm = String(dn).match(/^([0-9a-f]{32})\.(jpg|jpeg|png|webp|gif)$/i);
       if (!dm) continue;
       const dk = dm[1].toLowerCase();
-      if (!g.local.has(dk)) g.local.set(dk, { modDir: dir, file: dn, hash: dk, gbMd5: dk, kind: "image", ...gbMeta });
+      if (!g.local.has(dk)) g.local.set(dk, { modDir: dir, file: dn, hash: dk, GameBananaMd5: dk, kind: "image", ...GameBananaMeta });
     }
   } catch (_) {}
 }
@@ -579,12 +580,12 @@ function indexMd5DiskImages(dir, g, gbMeta) {
 // 2026-08-26：手动建立 HTML 反查时顺带清理——不在 HTML 列表的
 //   外部 mod 遗留文件 → 移入本游戏根垃圾桶（.trash）。移入保留原名，
 //   将来下载其真正所属 mod 时 trash-restore 按原名自动找回归位。
-function organizeExternalFiles(dir, gameRoot, gbMeta) {
+function organizeExternalFiles(dir, gameRoot, GameBananaMeta) {
   try {
     // 2026-08-26：垃圾桶保留来源目录结构
     let relDir = "";
     try { relDir = path.relative(gameRoot, dir); } catch (_) {}
-    const org = cfg.readConfig().autoOrganize ? organize.organizeDir(dir, path.join(gameRoot, ".trash"), gbMeta.modId, relDir) : { moved: [] };
+    const org = cfg.readConfig().autoOrganize ? organize.organizeDir(dir, path.join(gameRoot, ".trash"), GameBananaMeta.modId, relDir) : { moved: [] };
     if (org.moved && org.moved.length) {
       console.log("[rebuild-organize]", (dir.split("/Mods/")[1] || dir).slice(0, 50), "→ 移出", org.moved.length, "个外部文件");
     }
@@ -593,14 +594,14 @@ function organizeExternalFiles(dir, gameRoot, gbMeta) {
 
 function status() {
   const games = {};
-  for (const [g, m] of loadedGames) games[g] = { gb: m.gb.size, local: m.local.size, name: m.name.size };
+  for (const [g, m] of loadedGames) games[g] = { GameBanana: m.GameBanana.size, local: m.local.size, name: m.name.size };
   return {
     ...buildState,
     // 2026-10-12：可选动作计数（opts.html / opts.md5）——未跑过时给 0，面板不必处理 undefined
     htmlRewritten: buildState.htmlRewritten || 0,
     htmlFailed: buildState.htmlFailed || 0,
     md5Filled: buildState.md5Filled || 0,
-    gb: gbIndex.size, local: localIndex.size, name: nameIndex.size, games, total: gbIndex.size + localIndex.size,
+    GameBanana: GameBananaIndex.size, local: localIndex.size, name: nameIndex.size, games, total: GameBananaIndex.size + localIndex.size,
   };
 }
 

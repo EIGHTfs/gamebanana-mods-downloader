@@ -74,7 +74,7 @@ function deleteMappingFile(name) {
 
 function ensureDir(dir) { fs.mkdirSync(dir, { recursive: true }); }
 
-// 兜底 UA：调用方（浏览器扩展）应传登录浏览器的 navigator.userAgent——GB 的会话与 UA 绑定，
+// 兜底 UA：调用方（浏览器扩展）应传登录浏览器的 navigator.userAgent——GameBanana 的会话与 UA 绑定，
 //   写死极简 UA 会让「带浏览器 cookie」的请求被判异常（2026-10-12 统一为「UA 来自调用方/配置」）。
 const DEFAULT_HOST_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 

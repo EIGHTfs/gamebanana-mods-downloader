@@ -28,7 +28,7 @@ function freshIndex(jsonDir) {
     const store = require(storePath);
     // 2026-10-15 起**不再自动迁移**（读层两种格式都吃，写入只产 jsonl）。
     //   这里显式跑一次一次性迁移，等价于人工执行：
-    //     node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile gbmd --apply
+    //     node scripts/migrate-json-index-to-jsonl.cjs --dir <json/index> --profile GameBanana --apply
     idx.migrateIndexToJsonl();
     return { idx, store };
   } finally {
@@ -39,7 +39,7 @@ function freshIndex(jsonDir) {
 
 /** 临时 json 目录（含 index/ 子目录），用完整棵删掉 */
 function withTmp(fn) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-index-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-index-"));
   fs.mkdirSync(path.join(root, "index"), { recursive: true });
   try { return fn(root); } finally {
     try { fs.rmSync(root, { recursive: true, force: true }); } catch (_) {}
@@ -50,12 +50,12 @@ function withTmp(fn) {
 function legacyGame(game) {
   return {
     game,
-    gb: {
-      h1: { modId: "1", modName: "A", author: "au", game, url: "u1", fileName: "a.zip", gbMd5: "h1" },
-      h2: { modId: "2", modName: "B", author: "au", game, url: "u2", fileName: "b.zip", gbMd5: "h2" }
+    GameBanana: {
+      h1: { modId: "1", modName: "A", author: "au", game, url: "u1", fileName: "a.zip", GameBananaMd5: "h1" },
+      h2: { modId: "2", modName: "B", author: "au", game, url: "u2", fileName: "b.zip", GameBananaMd5: "h2" }
     },
     local: {
-      h1: { modDir: "/p/a", file: "a.zip", hash: "h1", gbMd5: "h1", kind: "file", modId: "1" }
+      h1: { modDir: "/p/a", file: "a.zip", hash: "h1", GameBananaMd5: "h1", kind: "file", modId: "1" }
     },
     name: {
       "a.zip": { modId: "1", modName: "A", game, fileName: "a.zip", kind: "file" },
@@ -75,7 +75,7 @@ loggedTest(log, "启动迁移：只有旧 JSON 时 load() 能读，并把它迁�
 
     // ① 读到了数据（三段表规模对得上）
     assert.equal(r1.games, 1, "应加载到 1 个游戏");
-    assert.equal(r1.gb, 2);
+    assert.equal(r1.GameBanana, 2);
     assert.equal(r1.local, 1);
     assert.equal(r1.name, 2);
 
@@ -118,7 +118,7 @@ loggedTest(log, "结构等价：.jsonl 还原出的三段条目与旧 JSON 逐�
     assert.equal(r.format, "jsonl");
     assert.equal(r.badLines, 0, "转换不应产生坏行");
     assert.equal(r.meta.game, "ParityTest", "meta 应保留游戏名");
-    for (const sec of ["gb", "local", "name"]) {
+    for (const sec of ["GameBanana", "local", "name"]) {
       const got = [...store.mapOf(r.records, sec).entries()].sort();
       const want = Object.entries(legacy[sec]).sort();
       assert.deepEqual(got, want, sec + " 段必须逐键逐值一致");
@@ -134,18 +134,18 @@ loggedTest(log, "只有 .jsonl（无旧 JSON）时也能直接加载；空目录
     // 空目录：0 游戏，不抛错
     const empty = idx.load();
     assert.equal(empty.games, 0);
-    assert.equal(empty.gb, 0);
+    assert.equal(empty.GameBanana, 0);
 
     // 直接手写一份 .jsonl（模拟迁移后的部署）
     const recs = [];
-    for (const sec of ["gb", "local", "name"]) {
+    for (const sec of ["GameBanana", "local", "name"]) {
       for (const [k, v] of Object.entries(legacyGame("JsonlOnly")[sec])) recs.push({ t: sec, k, v });
     }
     const w = store.writeIndexAtomic(path.join(indexDir, "JsonlOnly"), { game: "JsonlOnly", schema: 2 }, recs);
     assert.ok(w.ok, "应能写入 .jsonl");
     const r = idx.load();
     assert.equal(r.games, 1);
-    assert.equal(r.gb, 2);
+    assert.equal(r.GameBanana, 2);
     assert.equal(r.name, 2);
   });
 });

@@ -1,12 +1,13 @@
 // lib/index-html.js —— description.html 内嵌「机器可读索引块」的读写（P2 去重）
-//   块格式：<script id="gbmd-index" type="application/json">{ schema:1, ... }</script>
+//   块格式：<script id="{scriptTagId('index')}" type="application/json">{ schema:1, ... }</script>
 //   原 4 处重复（downloader/organize/hash-index/incomplete-scan）合一，逻辑原样搬。
 "use strict";
+const { scriptTagId } = require("../config/prefix.ts");
 
 const fs = require("fs");
 const path = require("path");
 
-const INDEX_TAG_ID = "gbmd-index";
+const INDEX_TAG_ID = scriptTagId("index");
 
 // 写索引块（供 downloader.buildHtmlContent 内嵌）
 function buildIndexBlock(obj) {

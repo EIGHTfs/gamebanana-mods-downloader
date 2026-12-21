@@ -1,10 +1,10 @@
 // ============================================================
 // test/helpers/routes-collect.cjs —— 路由注册清单收集助手（下载器系通用）
 // 用途：验证项目 routes/*.js 的注册清单（防丢路由/改路径）——
-//   gbmd p1-routes 的模式通用化：项目测试里 require 自己的路由表，
+//   GameBanana p1-routes 的模式通用化：项目测试里 require 自己的路由表，
 //   collectTable 提取 "METHOD path" 键，与预期清单比对。
 // 兼容两种路由导出：
-//   ① createRoute 表式（nexus/gbmd 新版）：{ "GET /api/games": fn }
+//   ① createRoute 表式（nexus/GameBanana 新版）：{ "GET /api/games": fn }
 //   ② 旧式函数式（api 桩）：require(file)(api) 后从桩收集
 // ============================================================
 "use strict";

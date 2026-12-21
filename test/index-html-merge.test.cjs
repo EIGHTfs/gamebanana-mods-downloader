@@ -3,7 +3,7 @@
 // 覆盖 genIndexHtml 拆分出来的**纯合并逻辑**（原先是 92 行函数里的两个内联 IIFE，
 // 圈复杂度 59 的审计 blocker 大头就在这里）：
 //   · mergeHtmlFiles  —— 旧 HTML 文件记录 + 网上新文件记录 的合并规则
-//   · mergeHtmlImages —— 图片记录（gbFile 保留原名、hash 从旧记录继承）
+//   · mergeHtmlImages —— 图片记录（GameBananaFile 保留原名、hash 从旧记录继承）
 // 拆成纯函数后才可能被单测覆盖；这些规则直接决定"作者删掉的文件还能不能寻回"，
 // 所以必须钉死，而不是只靠拆分后"看起来没变"。
 const { makeLog, loggedTest } = require("./helpers/test-log.cjs");
@@ -15,7 +15,7 @@ loggedTest(log, "mergeHtmlFiles：旧记录只留带下载地址的；新记录�
   const { mergeHtmlFiles } = require("../server/lib/downloader.js");
   const existing = {
     files: [
-      { file: "old-keep.zip", url: "https://gamebanana.com/dl/1", size: 10, gbMd5: "AAA", hash: "h1" },
+      { file: "old-keep.zip", url: "https://gamebanana.com/dl/1", size: 10, GameBananaMd5: "AAA", hash: "h1" },
       { file: "old-no-url.zip", size: 20 },                        // 无 url ⇒ 不写进新 HTML
       { file: "dup.zip", url: "https://gamebanana.com/dl/2", size: 30, hash: "h2" },
       { file: "DUP.zip", url: "https://gamebanana.com/dl/3", size: 31 }   // 大小写重复 ⇒ 丢弃
@@ -38,7 +38,7 @@ loggedTest(log, "mergeHtmlFiles：旧记录只留带下载地址的；新记录�
   const dup = out.find((x) => x.file === "dup.zip");
   assert.equal(dup.url, "https://gamebanana.com/dl/new", "同名应更新为网上最新记录");
   assert.equal(dup.size, 99);
-  assert.equal(dup.gbMd5, "bbb", "md5 统一小写");
+  assert.equal(dup.GameBananaMd5, "bbb", "md5 统一小写");
   assert.equal(dup.hash, "h2", "更新时必须保留旧记录的内容 hash（重下据此判断内容已在库）");
   assert.equal(dup.legacy, undefined, "更新后的记录不再是 legacy");
 
@@ -55,12 +55,12 @@ loggedTest(log, "mergeHtmlFiles：无旧记录 / 空集合时安全返回", () =
   assert.equal(onlyNew[0].file, "a.zip");
 });
 
-loggedTest(log, "mergeHtmlImages：gbFile 保留 GB 原名；hash 从旧记录继承（file 或 gbFile 命中）", () => {
+loggedTest(log, "mergeHtmlImages：GameBananaFile 保留 GameBanana 原名；hash 从旧记录继承（file 或 GameBananaFile 命中）", () => {
   const { mergeHtmlImages } = require("../server/lib/downloader.js");
   const existing = {
     images: [
-      { file: "a.png", gbFile: "a.png", hash: "hA" },
-      { file: "renamed-md5.png", gbFile: "b.png", hash: "hB" }   // file 被整理改名，靠 gbFile 命中
+      { file: "a.png", GameBananaFile: "a.png", hash: "hA" },
+      { file: "renamed-md5.png", GameBananaFile: "b.png", hash: "hB" }   // file 被整理改名，靠 GameBananaFile 命中
     ]
   };
   const mod = {
@@ -75,9 +75,9 @@ loggedTest(log, "mergeHtmlImages：gbFile 保留 GB 原名；hash 从旧记录�
 
   assert.equal(out.length, 4);
   assert.equal(out[0].file, "a.png");
-  assert.equal(out[0].gbFile, "a.png", "gbFile 必须保留 GB 原名");
+  assert.equal(out[0].GameBananaFile, "a.png", "GameBananaFile 必须保留 GameBanana 原名");
   assert.equal(out[0].hash, "hA", "同 file 命中旧记录 ⇒ 继承 hash");
-  assert.equal(out[1].hash, "hB", "靠 gbFile 命中旧记录 ⇒ 也要继承 hash");
+  assert.equal(out[1].hash, "hB", "靠 GameBananaFile 命中旧记录 ⇒ 也要继承 hash");
   assert.equal(out[2].hash, "", "无旧记录 ⇒ 空 hash");
   assert.equal(out[3].file, "z.png", "无 file 时应从 URL 取 basename 并去掉 query");
 });

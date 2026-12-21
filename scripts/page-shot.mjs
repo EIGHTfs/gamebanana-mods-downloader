@@ -258,7 +258,7 @@ const errors = [];
       } else {
         // 没有切换按钮（如登录页）→ 直接设 data-theme + localStorage：CSS 立即生效、无需重载，
         //   也不依赖页面自己加载 theme-init.js（对外截图更通用）
-        const key = flag("theme-key", "gbmd-theme");
+        const key = flag("theme-key", "GameBanana-theme");
         await page.evaluate(({ k, wantNight }) => {
           try { localStorage.setItem(k, wantNight ? "night" : "day"); } catch (_) { /* 隐私模式等 */ }
           if (wantNight) document.documentElement.setAttribute("data-theme", "night");

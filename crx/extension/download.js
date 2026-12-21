@@ -7,7 +7,7 @@
  */
 
 import {
-  GB_MOD_API, GB_DOWNLOAD_BASE, CONTENT_TYPE_JSON, ACCEPT_JSON,
+  GAMEBANANA_MOD_API, GAMEBANANA_DOWNLOAD_BASE, CONTENT_TYPE_JSON, ACCEPT_JSON,
   FETCH_TIMEOUT_MS, TASK_STATES
 } from "./constants.js";
 
@@ -37,9 +37,9 @@ function modUrl(idOrUrl) {
   return "https://gamebanana.com/mods/" + idOrUrl;
 }
 
-/** 从 GB API 拉取 Mod 信息 */
+/** 从 GameBanana API 拉取 Mod 信息 */
 async function fetchMod(id, cookieHeader) {
-  const url = GB_MOD_API + "/" + id + "?_csvProperties=_idRow,_sName,_aFiles,_aPreviewMedia,_sProfileUrl,_aGame";
+  const url = GAMEBANANA_MOD_API + "/" + id + "?_csvProperties=_idRow,_sName,_aFiles,_aPreviewMedia,_sProfileUrl,_aGame";
   const r = await fetchWithTimeout(url, { headers: { Cookie: cookieHeader, Accept: ACCEPT_JSON } });
   if (!r.ok) throw new Error("Mod API HTTP " + r.status);
   return r.json();
@@ -55,7 +55,7 @@ async function startBrowserDownload(links, toggles, cookieHeader, chromeDownload
     const files = (info._aFiles || []).filter(() => toggles.files !== false);
     const images = (((info._aPreviewMedia || {})._aImages) || []).filter(() => toggles.images !== false);
     for (const file of files) {
-      const downloadUrl = file._sDownloadUrl || (GB_DOWNLOAD_BASE + (file._idRow || ""));
+      const downloadUrl = file._sDownloadUrl || (GAMEBANANA_DOWNLOAD_BASE + (file._idRow || ""));
       await chromeDownloadsApi.download({ url: downloadUrl, filename: (file._sFile || ("mod-" + id)), conflictAction: "uniquify" });
       count++;
     }
@@ -79,9 +79,9 @@ async function startNativeDownload(links, toggles, cookieHeader, downloadPath, n
     const info = await fetchMod(id, cookieHeader);
     const files = (info._aFiles || []).filter(() => toggles.files !== false);
     for (const file of files) {
-      const downloadUrl = file._sDownloadUrl || (GB_DOWNLOAD_BASE + (file._idRow || ""));
+      const downloadUrl = file._sDownloadUrl || (GAMEBANANA_DOWNLOAD_BASE + (file._idRow || ""));
       const dest = downloadPath.replace(/[\\/]+$/, "") + "/" + (file._sFile || ("mod-" + id));
-      // 2026-10-12：一并传登录浏览器的真实 UA——GB 的会话与 UA 绑定，native host 侧原来写死极简 UA
+      // 2026-10-12：一并传登录浏览器的真实 UA——GameBanana 的会话与 UA 绑定，native host 侧原来写死极简 UA
       const r = await nativeRequestFn("download", { url: downloadUrl, path: dest, cookie: cookieHeader, ua: (typeof navigator !== "undefined" && navigator.userAgent) || "" });
       if (!r.ok) throw new Error(r.error || "native download failed");
       count++;
@@ -109,7 +109,7 @@ async function startAria2Download(links, toggles, cookieHeader, aria2Path, aria2
     const info = await fetchMod(id, cookieHeader);
     const files = (info._aFiles || []).filter(() => toggles.files !== false);
     for (const file of files) {
-      const downloadUrl = file._sDownloadUrl || (GB_DOWNLOAD_BASE + (file._idRow || ""));
+      const downloadUrl = file._sDownloadUrl || (GAMEBANANA_DOWNLOAD_BASE + (file._idRow || ""));
       const params = token
         ? [token, [downloadUrl], { out: file._sFile || ("mod-" + id) }]
         : [[downloadUrl], { out: file._sFile || ("mod-" + id) }];

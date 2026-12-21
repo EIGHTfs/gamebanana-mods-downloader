@@ -2,7 +2,7 @@
 // ============================================================
 // P7 并发数即时生效测试（2026-09-06）
 // 验证：setConcurrency 调大/调小 → 消费者立即按新并发生效
-// 便携：不联网、不依赖 GB 数据
+// 便携：不联网、不依赖 GameBanana 数据
 // ============================================================
 "use strict";
 require("./helpers/test-log.cjs");
@@ -14,7 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 
-function tmpdir() { return fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-test-")); }
+function tmpdir() { return fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-test-")); }
 function cleanup(d) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) {} }
 
 function freshDownloader(dataDir) {

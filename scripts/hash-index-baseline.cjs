@@ -119,7 +119,7 @@ function scanIndexFiles(indexDir, samples) {
   const files = fs.readdirSync(indexDir).filter((f) => /\.jsonl$/.test(f)).sort();
   const firstKeys = {};
   const lastKeys = {};
-  const recsByPlainKey = new Map(); // k -> [{t,k,v,file}]（同一 key 可能同时出现在 gb/local/name 三段）
+  const recsByPlainKey = new Map(); // k -> [{t,k,v,file}]（同一 key 可能同时出现在 GameBanana/local/name 三段）
   const modNames = [];
   const games = new Set();
   const perFile = [];
@@ -142,7 +142,7 @@ function scanIndexFiles(indexDir, samples) {
       if (lastKeys[t].length > samples) lastKeys[t].shift();
       if (!recsByPlainKey.has(k)) recsByPlainKey.set(k, []);
       recsByPlainKey.get(k).push({ t, k, v: r.v, file: f });
-      if (t === "gb" && r.v) {
+      if (t === "GameBanana" && r.v) {
         if (r.v.game) games.add(String(r.v.game));
         const n = String(r.v.modName || "");
         if (n && modNames.length < 8 && modNames.indexOf(n) < 0) modNames.push(n);
@@ -174,7 +174,7 @@ function pickEdgeKeys(sampleKeys) {
 
 /**
  * 离线复现所需的支撑记录：**同一 key 在三段的记录都要带上**。
- *   原因：queryByHash 是 local→gb→name→stem 逐级回落的，只存「本段」记录会让
+ *   原因：queryByHash 是 local→GameBanana→name→stem 逐级回落的，只存「本段」记录会让
  *   重建后的索引查到另一段的记录（首版夹具正是栽在这里）。边界 key 还要带上 stem 变体。
  */
 function buildRecords(sampleKeys, edges, recsByPlainKey, norm) {

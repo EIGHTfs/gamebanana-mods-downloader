@@ -4,7 +4,7 @@
 // 用户定义的下载流程（严格按四步，旧项目整理功能全部移除）：
 //   第一步（生成 HTML）：
 //     输入：香蕉网 mod 地址（https://gamebanana.com/mods/704164 或 704164 均可）
-//     根据网页（GB ProfilePage API）生成 HTML 文件，记录：
+//     根据网页（GameBanana ProfilePage API）生成 HTML 文件，记录：
 //       - 标题/作者/游戏/分类（分类 = category / superCategory）
 //       - 文件列表（压缩包 md5、大小）、图片名（图片名本身就是 md5）、gif
 //     同时算出下载路径 = gamebanana.com.json 中该游戏 downloadPath 根目录
@@ -17,14 +17,16 @@
 //       并将 HTML 存于此文件夹（原有 HTML 则覆盖）
 //   第三步（整理阶段）：
 //     通过 HTML 检查文件完整性：
-//       - 同名 .gbmd.part 处理：主文件+part 都存在 → 删 part；
+//       - 同名 .GameBanana.part 处理：主文件+part 都存在 → 删 part；
 //         仅 part 存在 → 未下载完，支持断点续传
-//       - 图片/文件按 GB 原名落盘不重命名；finalizeHtmls 阶段补算内容 hash 供反查
+//       - 图片/文件按 GameBanana 原名落盘不重命名；finalizeHtmls 阶段补算内容 hash 供反查
 //   第四步（正式下载）：
 //     按 HTML 文件列表下载缺失文件（并发、.part+Range 断点续传、失败重试）；
 //     不改原始文件名，除非含 Windows/Linux 非法字符 → 用空格替换
 // ============================================================
 "use strict";
+const { PREFIX } = require("../config/prefix.ts");
+const PART_SUFFIX = "." + PREFIX + ".part";
 
 const fs = require("fs");
 const fsp = fs.promises;
@@ -39,7 +41,7 @@ const https = require("https");
 const http = require("http");
 
 const cfg = require("../config");
-const gbApi = require("./gb-api");
+const GameBananaApi = require("./GameBananaApi");
 const mapping = require("./mapping");
 const organize = require("./organize");
 const { INDEX_TAG_ID, buildIndexBlock, parseIndexObj, readIndexObj } = require("./index-html");
@@ -169,7 +171,7 @@ function isImageExt(name) {
 //   <h1>mod名</h1>
 //   <p class="meta">作者 / 游戏 / 分类 / 版本 / 时间 / 原链接 / 下载路径</p>
 //   + 文件列表（文件名/大小/MD5）+ 图片 + 描述（gif 外链替换为本地重命名名 localFile）
-// 2026-10-11 修复：状态列原来读 `f.exists` —— 而 `f` 来自 GB 索引（obj.files[]），**从来没有 exists 字段**
+// 2026-10-11 修复：状态列原来读 `f.exists` —— 而 `f` 来自 GameBanana 索引（obj.files[]），**从来没有 exists 字段**
 //   ⇒ 该列恒为空（HTML 文件表格"状态"没有数据来源）。
 //   改为接真实数据源：文件是否已落在本 mod 的下载目录下。
 //   ⚠️ obj.dir 是**相对**路径（相对 target.root，仅供展示），直接给 fs 用会按进程 CWD 解析 ⇒ 全部误判；
@@ -186,7 +188,7 @@ function buildHtmlContent(obj, absDir) {
         try { exists = fs.existsSync(path.join(String(baseDir), String(f.file || ""))); } catch (_) { exists = false; }
       }
       const statusTxt = exists === undefined ? "-" : (exists ? "已下载" : "未下载");
-      return `<tr><td>${escapeHtml(f.file)}</td><td>${fmtSize(f.size)}</td><td><code>${escapeHtml(f.gbMd5 || f.hash || "-")}</code></td><td>${statusTxt}</td></tr>`;
+      return `<tr><td>${escapeHtml(f.file)}</td><td>${fmtSize(f.size)}</td><td><code>${escapeHtml(f.GameBananaMd5 || f.hash || "-")}</code></td><td>${statusTxt}</td></tr>`;
     })
     .join("");
   const imagesHtml = (obj.images || [])
@@ -201,14 +203,14 @@ function buildHtmlContent(obj, absDir) {
     });
   }
   // 2026-10-12 修复：**图片**外链同样要本地化（原来只处理了 gif）。
-  //   现象：描述里常直接嵌 GB 的 files.gamebanana.com 图片，而同一张图已下载到本目录
+  //   现象：描述里常直接嵌 GameBanana 的 files.gamebanana.com 图片，而同一张图已下载到本目录
   //   （网格区就是按本地名引用的）⇒ 不替换就出现「本地有图、描述里却指向外链」，
-  //   断网或 GB 清理该图后描述区的图显示不出来（实测：某 mod 描述区 2 张图仍是外链，本地有同名文件）。
+  //   断网或 GameBanana 清理该图后描述区的图显示不出来（实测：某 mod 描述区 2 张图仍是外链，本地有同名文件）。
   //   两种匹配都做：① 索引里有 im.url 时精确替换；② 兜底按「URL 以本地文件名结尾」匹配替换
-  //   （GB 图片外链形如 …/img/ss/mods/<文件名>，覆盖 im.url 缺失的情况）。
+  //   （GameBanana 图片外链形如 …/img/ss/mods/<文件名>，覆盖 im.url 缺失的情况）。
   if (obj.images && obj.images.length) {
     obj.images.forEach((im) => {
-      const localName = String(im.file || im.gbFile || "");
+      const localName = String(im.file || im.GameBananaFile || "");
       if (!localName) return;
       if (im.url) descText = String(descText).split(im.url).join(localName);
       const safe = localName.replace(/[.*+?^${}()|[\]\\]/g, (ch) => "\\" + ch);
@@ -280,7 +282,7 @@ function strOf(v) {
 /** 旧 HTML 文件记录 → 新记录（标 legacy，保留可寻回信息） */
 function toLegacyHtmlFile(oldF) {
   return {
-    file: oldF.file, url: oldF.url || "", size: oldF.size || 0, gbMd5: oldF.gbMd5 || "",
+    file: oldF.file, url: oldF.url || "", size: oldF.size || 0, GameBananaMd5: oldF.GameBananaMd5 || "",
     description: oldF.description || "", hash: oldF.hash || "", legacy: true
   };
 }
@@ -310,7 +312,7 @@ function mergeNewHtmlFiles(merged, mod) {
     const idx = merged.findIndex((x) => String(x.file).toLowerCase() === key);
     const next = {
       file: name, url: f.url || "", size: f.size || 0,
-      gbMd5: String(f.md5 || "").toLowerCase(), description: f.description || "",
+      GameBananaMd5: String(f.md5 || "").toLowerCase(), description: f.description || "",
       hash: idx >= 0 ? (merged[idx].hash || "") : ""
     };
     if (idx >= 0) merged[idx] = next; else merged.push(next);
@@ -334,20 +336,20 @@ function htmlImageName(img) {
 }
 
 /**
- * 合并 HTML 图片记录：gbFile 保留 GB 原始名（供旧记录匹配，file 可能被整理改名成 md5）；
+ * 合并 HTML 图片记录：GameBananaFile 保留 GameBanana 原始名（供旧记录匹配，file 可能被整理改名成 md5）；
  *   hash 从旧记录继承（重下时据此判断「内容已在库」跳过/垃圾桶找回）。
  */
 function mergeHtmlImages(existing, mod) {
   return (mod.images || []).map((img) => {
     const name = htmlImageName(img);
-    const old = (existing && existing.images || []).find((x) => x && (x.file === name || x.gbFile === name));
-    return { file: name, gbFile: name, url: img.url || "", hash: (old && old.hash) || "" };
+    const old = (existing && existing.images || []).find((x) => x && (x.file === name || x.GameBananaFile === name));
+    return { file: name, GameBananaFile: name, url: img.url || "", hash: (old && old.hash) || "" };
   });
 }
 
 /**
  * 构建 gif 记录：HEAD 取大小 ⇒ localFile = 原名_大小MB（同 mod 内唯一，同名不同 URL 不覆盖）；
- *   HEAD 失败回退 localGifName 前缀。file 保留 GB 原名（如 dlni606-ad685320.gif）供按原名跳过/找回，
+ *   HEAD 失败回退 localGifName 前缀。file 保留 GameBanana 原名（如 dlni606-ad685320.gif）供按原名跳过/找回，
  *   原名缺失或非法时才回退序列名 gif_N.gif（通用名会破坏反查，仅兜底）。
  */
 async function buildHtmlGifs(mod) {
@@ -363,7 +365,7 @@ async function buildHtmlGifs(mod) {
 }
 
 async function genIndexHtml(url) {
-  const mod = await gbApi.resolveMod(url);
+  const mod = await GameBananaApi.resolveMod(url);
   const target = mapping.buildTargetDir(mod); // 算下载路径（含映射）
   const existing = readIndexObj(target.dir) || null; // 旧 HTML 索引（合并图片 hash 用）
   const obj = {
@@ -583,8 +585,8 @@ function moveDirTo(src, dst, trashRoot) {
 }
 
 // ---------- 第三步：整理阶段（通过 HTML 检查文件完整性）----------
-// ① .gbmd.part：主文件+part 都存在 → 删 part；仅 part 存在 → 保留（断点续传）
-// 文件名落盘：压缩包/图片按 GB 原名（图片为 _sFile 短名）不重命名；
+// ① .GameBanana.part：主文件+part 都存在 → 删 part；仅 part 存在 → 保留（断点续传）
+// 文件名落盘：压缩包/图片按 GameBanana 原名（图片为 _sFile 短名）不重命名；
 //   gif 重命名为 原名_大小MB（HEAD 取大小防同名覆盖，见 gifs 构建）。
 //   原「图片重命名为内容 md5 去重」已移除——md5 名破坏按原名跳过/找回，也是误移帮凶。
 async function integrityCheck(finalDir, obj, root) {
@@ -593,14 +595,14 @@ async function integrityCheck(finalDir, obj, root) {
   for (const f of obj.files || []) {
     if (!f || !f.file) continue;
     const full = path.join(finalDir, f.file);
-    const part = full + ".gbmd.part";
+    const part = full + PART_SUFFIX;
     if (fs.existsSync(full) && fs.existsSync(part)) {
       try { fs.unlinkSync(part); report.partsDeleted.push(f.file); } catch (_) {}
     }
     // 仅 part 存在 → 不删（未下载完，第四步断点续传）
   }
   // ② 不重命名图片、不自动清理图片（旧序列图/重复图由手动清理）。
-  //    图片按 GB 原名，HTML 记录与磁盘一致，按原名匹配跳过/找回即可。
+  //    图片按 GameBanana 原名，HTML 记录与磁盘一致，按原名匹配跳过/找回即可。
   return report;
 }
 
@@ -653,7 +655,7 @@ function buildDownloadItems(mod, finalDir, obj) {
       url: f.url || "",
       path: path.join(finalDir, f.file),
       displayName: f.file,
-      gbMd5: f.gbMd5 || "",
+      GameBananaMd5: f.GameBananaMd5 || "",
       size: f.size || 0,
       targetDir: finalDir,
       modId: mod.modId, modName: mod.name, modUrl: mod.profileUrl,
@@ -798,7 +800,7 @@ function step3TrashRestore(target, obj, finalDir, trashRoot) {
   };
   const wantList = [];
   for (const f of obj.files || []) {
-    if (f && f.file) wantList.push({ name: f.file, md5s: [f.hash, f.gbMd5].filter(Boolean) });
+    if (f && f.file) wantList.push({ name: f.file, md5s: [f.hash, f.GameBananaMd5].filter(Boolean) });
   }
   for (const im of obj.images || []) {
     if (im && im.file) wantList.push({ name: im.file, md5s: [im.hash].filter(Boolean) });
@@ -863,7 +865,7 @@ function step4MarkExists(mod, finalDir, obj, items) {
     } catch (_) { /* stat 失败，跳过 */ }
   }
   const imgHashFileExists = (it) => {
-    const im = (obj.images || []).find((x) => x && (x.file === it.displayName || x.gbFile === it.displayName));
+    const im = (obj.images || []).find((x) => x && (x.file === it.displayName || x.GameBananaFile === it.displayName));
     if (!im || !im.hash) return false;
     const md5name = String(im.hash).toLowerCase() + (path.extname(it.displayName) || "");
     return fs.existsSync(path.join(finalDir, md5name));
@@ -923,21 +925,21 @@ async function prepareMod(url) {
       let htmlChanged = false;
       const diskObj = readIndexObj(finalDir) || obj;
       for (const k of org.kept) {
-        const base = k.endsWith(".gbmd.part") ? k.slice(0, -(".gbmd.part".length)) : k;
+        const base = k.endsWith(PART_SUFFIX) ? k.slice(0, -PART_SUFFIX.length) : k;
         const lower = String(base).toLowerCase();
         const inFiles = (diskObj.files || []).some((x) => x && String(x.file).toLowerCase() === lower);
-        const inImgs = (diskObj.images || []).some((x) => x && (String(x.file || "").toLowerCase() === lower || String(x.gbFile || "").toLowerCase() === lower));
+        const inImgs = (diskObj.images || []).some((x) => x && (String(x.file || "").toLowerCase() === lower || String(x.GameBananaFile || "").toLowerCase() === lower));
         const inGifs = (diskObj.gifs || []).some((x) => x && (String(x.file || "").toLowerCase() === lower || String(x.localFile || "").toLowerCase() === lower));
         if (!inFiles && !inImgs && !inGifs) {
           let st = null;
           try { st = fs.statSync(path.join(finalDir, base)); } catch (_) { /* 文件不存在 */ }
           if (/.(zip|rar|7z|tar|gz)$/i.test(base)) {
             diskObj.files = diskObj.files || [];
-            diskObj.files.push({ file: base, url: "", size: st ? st.size : 0, gbMd5: "", hash: "", description: "旧版本文件（GB 已下架，本地保留）", legacy: true });
+            diskObj.files.push({ file: base, url: "", size: st ? st.size : 0, GameBananaMd5: "", hash: "", description: "旧版本文件（GameBanana 已下架，本地保留）", legacy: true });
             htmlChanged = true;
           } else if (isImageExt(base)) {
             diskObj.images = diskObj.images || [];
-            diskObj.images.push({ file: base, gbFile: base, url: "", hash: "" });
+            diskObj.images.push({ file: base, GameBananaFile: base, url: "", hash: "" });
             htmlChanged = true;
           }
         }
@@ -1002,25 +1004,25 @@ function finalizeDownload(tmp, destPath, contentLength, resumeOffset) {
   return { size: st.size };
 }
 
-// 下载兜底 UA：配置 gbUserAgent 缺失时使用（与 gb-api.js 的兜底保持同一形态）
+// 下载兜底 UA：配置 GameBananaUserAgent 缺失时使用（与 GameBanana-api.js 的兜底保持同一形态）
 const DEFAULT_DL_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
 /**
- * 构造下载 HTTP 错误；404 额外打上 `gbUnavailable` 标记。
- * 依据（2026-10-12 实测）：我们用的 URL 就是 GB 自己档案 API 给的 `_sDownloadUrl`，逐跳重定向到
+ * 构造下载 HTTP 错误；404 额外打上 `GameBananaUnavailable` 标记。
+ * 依据（2026-10-12 实测）：我们用的 URL 就是 GameBanana 自己档案 API 给的 `_sDownloadUrl`，逐跳重定向到
  *   `filecacheNN` 后返回 404；换 UA / cookie / 缓存节点 / 加缓存参数一律 404，而档案 API 仍显示文件在
- *   （id、md5、大小齐全）⇒ 属 **GB 侧文件不可用**，与「我们这边出错」区分开：界面单列、批量重试时跳过。
+ *   （id、md5、大小齐全）⇒ 属 **GameBanana 侧文件不可用**，与「我们这边出错」区分开：界面单列、批量重试时跳过。
  */
 function makeHttpError(code, url, tail) {
   const e = new Error(`下载失败 HTTP ${code}: ${url}${tail || ""}`);
-  if (code === 404) e.gbUnavailable = true;
+  if (code === 404) e.GameBananaUnavailable = true;
   return e;
 }
 
 function downloadToFile(item, settings, onProgress) {
   return new Promise((resolve, reject) => {
     const destPath = item.path;
-    const tmp = destPath + ".gbmd.part";
+    const tmp = destPath + PART_SUFFIX;
     fs.mkdirSync(path.dirname(destPath), { recursive: true });
 
     let resumeOffset = 0;
@@ -1033,15 +1035,15 @@ function downloadToFile(item, settings, onProgress) {
     function doFetch(u, redirLeft, useRange, withCookie = true) {
       const parsed = new URL(u);
       const mod = parsed.protocol === "https:" ? https : http;
-      // 2026-10-12 修复：原来这里**写死** Chrome/120 的 UA，忽略了配置里的 gbUserAgent——
-      //   而 GB 的会话与「登录浏览器的完整 UA」绑定（见 README 常见问题：UA 不一致会被判未登录）。
-      //   改为与 gb-api.js 同源：优先用配置的 gbUserAgent，取不到才用兜底默认值。
+      // 2026-10-12 修复：原来这里**写死** Chrome/120 的 UA，忽略了配置里的 GameBananaUserAgent——
+      //   而 GameBanana 的会话与「登录浏览器的完整 UA」绑定（见 README 常见问题：UA 不一致会被判未登录）。
+      //   改为与 GameBanana-api.js 同源：优先用配置的 GameBananaUserAgent，取不到才用兜底默认值。
       const headers = {
-        "User-Agent": String(settings.gbUserAgent || "").trim() || DEFAULT_DL_UA,
+        "User-Agent": String(settings.GameBananaUserAgent || "").trim() || DEFAULT_DL_UA,
         Accept: "*/*",
         Referer: "https://gamebanana.com/"
       };
-      if (settings.gbCookie && withCookie) headers.Cookie = settings.gbCookie;
+      if (settings.GameBananaCookie && withCookie) headers.Cookie = settings.GameBananaCookie;
       if (useRange && resumeOffset > 0) headers.Range = `bytes=${resumeOffset}-`;
 
       let done = false;
@@ -1066,15 +1068,15 @@ function downloadToFile(item, settings, onProgress) {
         }
         if (code >= 400) {
           // 2026-10-12：带 cookie 被拒 → 去掉 cookie 再试一次。
-          //   实测：过期的 gbCookie 会让**公开文件**返回 403，同一 URL 不带 cookie 返回 200。
+          //   实测：过期的 GameBananaCookie 会让**公开文件**返回 403，同一 URL 不带 cookie 返回 200。
           //   仅当「本次确实带了 cookie」且「尚未试过不带 cookie」时重试一次，避免与下载重试叠加成请求风暴。
           // 只对 403 去 cookie 重试（2026-10-12 **更正**）：403 并非 cookie 失效所致——
           //   实测同一 URL 带/不带 cookie 都是 403；真正决定登录态的是 **UA 是否与换取 cookie 的浏览器一致**：
           //     配置 UA + cookie → apiv13/Member/UiConfig 返回 _bIsLoggedIn=true（idMemberRow 有值）
           //     换成写死的 Chrome UA + 同一 cookie → _bIsLoggedIn=false
-          //   故保留该重试仅作「cookie 被顶掉/真过期」的兜底；404 属 GB 侧文件不可用
+          //   故保留该重试仅作「cookie 被顶掉/真过期」的兜底；404 属 GameBanana 侧文件不可用
           //   （换 UA/cookie/节点/绕缓存全 404），对 404 重试纯属浪费请求。
-          if (code === 403 && withCookie && settings.gbCookie) {
+          if (code === 403 && withCookie && settings.GameBananaCookie) {
             res.resume();
             console.log(`[dl-retry] HTTP ${code} 且带 cookie → 去掉 cookie 重试: ${u}`);
             return doFetch(u, redirLeft, useRange, false);
@@ -1194,18 +1196,18 @@ async function executeDownloadItem(item, settings, onProgress) {
     }
   }
   const errMsg = (lastErr && (lastErr.message || String(lastErr))) || "下载失败";
-  // 2026-10-12：GB 侧文件不可用（CDN 404）单独标记——界面单列、批量重试跳过
-  const gbGone = !!(lastErr && lastErr.gbUnavailable);
+  // 2026-10-12：GameBanana 侧文件不可用（CDN 404）单独标记——界面单列、批量重试跳过
+  const GameBananaGone = !!(lastErr && lastErr.GameBananaUnavailable);
   // 2026-10-11 失败诊断日志（可 grep）：把失败原因落进服务端日志，而不只写进 resultsMap。
   //   原因：resultsMap 会被「清除失败」「终止任务」清掉，清完就再也查不到根因（实测踩过：
   //   某个 mod 的压缩包全部 404，用户清掉失败项后无从定位）。日志保留 URL + HTTP 状态码 + 目标路径 + 原因。
   if (!item.isGif) {
     const httpHit = (String(errMsg).match(/HTTP \d+/) || ["HTTP -"])[0];
-    console.log(`[dl-fail${gbGone ? "-gb" : ""}] ${item.type || "file"} | ${httpHit} | url=${item.url || "-"} | path=${item.path || "-"} | ${String(errMsg).slice(0, 300)}`);
+    console.log(`[dl-fail${GameBananaGone ? "-GameBanana" : ""}] ${item.type || "file"} | ${httpHit} | url=${item.url || "-"} | path=${item.path || "-"} | ${String(errMsg).slice(0, 300)}`);
   }
   // gif 失败 → 自动跳过（不显示失败）；其他文件失败 → 正常显示失败（可重试/跳过）
   if (item.isGif) return { path: item.path, ok: true, skipped: true, skipReason: "gif 下载失败，已跳过（不强求）: " + errMsg };
-  return { path: item.path, ok: false, error: errMsg, gbUnavailable: gbGone || undefined };
+  return { path: item.path, ok: false, error: errMsg, GameBananaUnavailable: GameBananaGone || undefined };
 }
 
 // ---------- 任务状态 ----------
@@ -1295,21 +1297,21 @@ function getTaskSummary() {
   getTask(); // 刷新 totalSpeed
   const items = task.items || [];
   const rm = task.resultsMap || {};
-  let ok = 0, skipped = 0, failed = 0, gbGone = 0;
+  let ok = 0, skipped = 0, failed = 0, GameBananaGone = 0;
   for (const k of Object.keys(rm)) {
     const r = rm[k];
     if (!r || typeof r !== "object") continue;
     if (r.skipped) skipped++;
     else if (r.ok === true) ok++;
-    else if (r.ok === false) { if (r.gbUnavailable) gbGone++; else failed++; }   // GB 侧不可用单列，不计入失败
+    else if (r.ok === false) { if (r.GameBananaUnavailable) GameBananaGone++; else failed++; }   // GameBanana 侧不可用单列，不计入失败
   }
   const { items: _i, resultsMap: _r, results: _res, pendingMods: _p, ...rest } = task;
   return Object.assign(rest, {
     itemsTotal: items.length,
     okCount: ok,
     skippedCount: skipped,
-    failCount: failed,            // 不含 GB 侧不可用
-    gbUnavailableCount: gbGone,   // GB 侧文件不可用（CDN 404）：单列，批量重试会跳过
+    failCount: failed,            // 不含 GameBanana 侧不可用
+    GameBananaUnavailableCount: GameBananaGone,   // GameBanana 侧文件不可用（CDN 404）：单列，批量重试会跳过
     pendingModsCount: (task.pendingMods || []).length,
     itemsIncluded: false // 明确告知前端：本次未带 items（列表请用 /api/task/items）
   });
@@ -1526,7 +1528,7 @@ async function consumeTaskItem(settings) {
     saveTask();
     let r;
     try {
-      r = await withPartLock(item.path + ".gbmd.part", () => executeDownloadItem(item, settings, (received, total) => {
+      r = await withPartLock(item.path + PART_SUFFIX, () => executeDownloadItem(item, settings, (received, total) => {
         activeItem.received = received;
         activeItem.total = total;
         const now = Date.now();
@@ -1585,24 +1587,24 @@ function mergeFileItem(obj, item, name) {
     return true;
   }
   obj.files = obj.files || [];
-  obj.files.push({ file: name, url: item.url || "", size: item._size || 0, gbMd5: item.gbMd5 || "", hash: item._hash || "", description: "" });
+  obj.files.push({ file: name, url: item.url || "", size: item._size || 0, GameBananaMd5: item.GameBananaMd5 || "", hash: item._hash || "", description: "" });
   return true;
 }
 
 /**
- * 图片项并入 obj.images：命中则补 gbFile / 更新 hash（补 gbFile 本身不算改动，与拆分前一致）；
+ * 图片项并入 obj.images：命中则补 GameBananaFile / 更新 hash（补 GameBananaFile 本身不算改动，与拆分前一致）；
  *   未命中且文件确实在盘上才追加（避免把没下下来的图记进 HTML）。
  */
 function mergeImageItem(obj, item, name, onDisk) {
-  const im = (obj.images || []).find((x) => x && (x.file === name || x.gbFile === name));
+  const im = (obj.images || []).find((x) => x && (x.file === name || x.GameBananaFile === name));
   if (im) {
-    if (!im.gbFile && item.displayName) im.gbFile = item.displayName;
+    if (!im.GameBananaFile && item.displayName) im.GameBananaFile = item.displayName;
     if (!im.hash || im.hash !== item._hash) { im.hash = item._hash || im.hash; return true; }
     return false;
   }
   if (!onDisk) return false;
   obj.images = obj.images || [];
-  obj.images.push({ file: name, gbFile: item.displayName || name, url: item.url || "", hash: item._hash || "" });
+  obj.images.push({ file: name, GameBananaFile: item.displayName || name, url: item.url || "", hash: item._hash || "" });
   return true;
 }
 
@@ -1616,8 +1618,8 @@ function mergeItemIntoObj(obj, item) {
 }
 
 /**
- * 下载时顺便还原历史 md5 名图片：HTML 记录 hash(=内容md5) + file(=GB原名)，
- *   若目录里存在 hash.jpg（旧逻辑遗留的 md5 名）→ 重命名为 GB 原名。
+ * 下载时顺便还原历史 md5 名图片：HTML 记录 hash(=内容md5) + file(=GameBanana原名)，
+ *   若目录里存在 hash.jpg（旧逻辑遗留的 md5 名）→ 重命名为 GameBanana 原名。
  * @returns {{reverted:number, changed:boolean}}
  */
 function revertMd5NamedImages(finalDir, obj) {
@@ -1626,12 +1628,12 @@ function revertMd5NamedImages(finalDir, obj) {
   try {
     for (const im of obj.images || []) {
       const md5 = String(im.hash || "").toLowerCase().trim();
-      const gbName = im.file || im.gbFile || "";
-      if (!/^[0-9a-f]{32}$/.test(md5) || !gbName) continue;
-      const md5Path = path.join(finalDir, md5 + path.extname(gbName));
-      const gbPath = path.join(finalDir, gbName);
-      if (fs.existsSync(md5Path) && !fs.existsSync(gbPath) && path.resolve(md5Path) !== path.resolve(gbPath)) {
-        try { fs.renameSync(md5Path, gbPath); reverted++; changed = true; } catch (_) {}
+      const GameBananaName = im.file || im.GameBananaFile || "";
+      if (!/^[0-9a-f]{32}$/.test(md5) || !GameBananaName) continue;
+      const md5Path = path.join(finalDir, md5 + path.extname(GameBananaName));
+      const GameBananaPath = path.join(finalDir, GameBananaName);
+      if (fs.existsSync(md5Path) && !fs.existsSync(GameBananaPath) && path.resolve(md5Path) !== path.resolve(GameBananaPath)) {
+        try { fs.renameSync(md5Path, GameBananaPath); reverted++; changed = true; } catch (_) {}
       }
     }
   } catch (_) {}
@@ -1645,7 +1647,7 @@ function finalizeOneDir(finalDir, g) {
   let changed = false;
   // 2026-08-26：HTML 只显示「下载完成的」+「追加旧文件」
   //   · 只把本次实际成功下载的文件写进 HTML（失败项不记录，UI 也不显示失败）
-  //   · 追加旧文件：GB 页面上没有、但目录里实际存在的旧 mod 压缩包/图片也写进 HTML
+  //   · 追加旧文件：GameBanana 页面上没有、但目录里实际存在的旧 mod 压缩包/图片也写进 HTML
   //     （用目标目录磁盘扫描补齐——避免「已下载但不认识」的文件被漏记）
   for (const item of g.items) {
     if (!item || !item.path) continue;
@@ -1654,12 +1656,12 @@ function finalizeOneDir(finalDir, g) {
   }
   const rev = revertMd5NamedImages(finalDir, obj);
   if (rev.changed) changed = true;
-  if (rev.reverted > 0) console.log(`[md5-revert] ${finalDir.split("/Mods/")[1] || finalDir} ← 还原 ${rev.reverted} 张 md5 名图片为 GB 原名`);
+  if (rev.reverted > 0) console.log(`[md5-revert] ${finalDir.split("/Mods/")[1] || finalDir} ← 还原 ${rev.reverted} 张 md5 名图片为 GameBanana 原名`);
   // 2026-08-30：整组完成时对 hash 为空的图片/gif 补算内容 md5 写回 HTML。
   // 2026-08-30：纯本地已失去记录的旧文件不再「磁盘扫描追加记录」（不移动不删除）
   // 2026-10-11 停用：图片/gif **内容 md5 自动回填**（原 2026-08-30 逻辑，整体注释保留备查）
-  //   停用理由：反查索引的主键是 GB 自带的 gbMd5（hash-index.js putLocal(f.gbMd5, …)）
-  //   与 GB 原名（图片短名本身即 GB 的 hash，nameIndex 还支持无后缀补全），内容 md5 只是
+  //   停用理由：反查索引的主键是 GameBanana 自带的 GameBananaMd5（hash-index.js putLocal(f.GameBananaMd5, …)）
+  //   与 GameBanana 原名（图片短名本身即 GameBanana 的 hash，nameIndex 还支持无后缀补全），内容 md5 只是
   //   第三层冗余键；而它要对每个「尚无 hash」的文件读整份内容算 md5
   //   ⇒ 实测批次收尾持续 ≈7–8MB/s 读盘，连 /api/task 都被拖到无响应（表现为「一开任务硬盘大量读」）。
   //   需要补内容 hash 时手动「重建索引」/ POST /api/hash-rebuild（走索引文件，不读文件内容）。
@@ -1667,7 +1669,7 @@ function finalizeOneDir(finalDir, g) {
   // let md5Seen = 0;
   // for (const im of obj.images || []) {
   //   if (!im || im.hash) continue;
-  //   const ip = path.join(finalDir, im.file || im.gbFile || "");
+  //   const ip = path.join(finalDir, im.file || im.GameBananaFile || "");
   //   if (ip && fs.existsSync(ip)) {
   //     if (++md5Seen % 20 === 0) await new Promise((r) => setTimeout(r, 0));
   //     const h = await fileMd5(ip);
@@ -1733,14 +1735,14 @@ async function finalizeHtmls() {
 // 判定范围：task.pendingMods（排队/已处理）与 task.items（构建过，含成功/失败/跳过/error）中出现过同 modId → 跳过。
 function modInTask(url, excludePendingIdx) {
   if (!task) return false;
-  const id = (() => { try { return String(gbApi.extractModId(url) || "").trim(); } catch (_) { return ""; } })();
+  const id = (() => { try { return String(GameBananaApi.extractModId(url) || "").trim(); } catch (_) { return ""; } })();
   if (!id) return false;
   const pend = task.pendingMods || [];
   for (let i = 0; i < pend.length; i++) {
     if (i === excludePendingIdx) continue;
     const m = pend[i];
     let mid = "";
-    try { mid = String(gbApi.extractModId((m && (m.profileUrl || m.url)) || "") || "").trim(); } catch (_) {}
+    try { mid = String(GameBananaApi.extractModId((m && (m.profileUrl || m.url)) || "") || "").trim(); } catch (_) {}
     if (mid === id) return true;
   }
   const its = task.items || [];
@@ -1748,7 +1750,7 @@ function modInTask(url, excludePendingIdx) {
     const it = its[i];
     if (!it) continue;
     let itid = "";
-    try { itid = String(gbApi.extractModId((it.modUrl || it.url) || "") || "").trim(); } catch (_) {}
+    try { itid = String(GameBananaApi.extractModId((it.modUrl || it.url) || "") || "").trim(); } catch (_) {}
     if (itid === id) return true;
   }
   return false;
@@ -1762,7 +1764,7 @@ function modInTask(url, excludePendingIdx) {
 //   · 结果：没有「覆盖」路径，看起来像覆盖的操作实际都是「追加到空」。
 // 返回 { reset: "new"|"done"|"stopped"|null, append: [url], dedupSkipped, listSkipped }
 function planForAppend(t, urls, extractModId) {
-  const ex = (u) => { try { return String((extractModId || gbApi.extractModId)(u) || "").trim(); } catch (_) { return ""; } };
+  const ex = (u) => { try { return String((extractModId || GameBananaApi.extractModId)(u) || "").trim(); } catch (_) { return ""; } };
   // status-check-ok: 这里不是「是否结束」判定，而是要在 done/stopped 之间区分重置模式（两者语义不同）
   const reset = !t ? "new" : (t.status === "done" ? "done" : (t.status === "stopped" ? "stopped" : null));
   let list = (urls || []).slice();
@@ -1825,7 +1827,7 @@ function resetTaskBatch(reason) {
 async function startDownloadTask({ mods }) {
   let urls = (mods || [])
     .map((m) => String((m && (m.profileUrl || m.url || m)) || "").trim())
-    .filter((u) => u && gbApi.extractModId(u));
+    .filter((u) => u && GameBananaApi.extractModId(u));
   if (!urls.length) throw new Error("没有有效的 mod 链接");
 
   // 只有追加：先算计划（是否需清空旧批次 + 去重 + 跳过已在列表）
@@ -2085,9 +2087,9 @@ function retryFailed(q = {}) {
     if (r && r.ok && !r.skipped) continue; // 已成功
     if (r && r.skipped) continue;          // 已跳过
     if (!r && !ended) continue;            // 未结束（含暂停）：无结果 = 还没轮到，不是失败/卡住 → 不重试
-    // 2026-10-12：GB 侧不可用（CDN 404）批量重试跳过——实测换 UA/cookie/节点/绕缓存全 404，重试无效；
+    // 2026-10-12：GameBanana 侧不可用（CDN 404）批量重试跳过——实测换 UA/cookie/节点/绕缓存全 404，重试无效；
     //   单项手动重试仍允许（源站可能恢复，交给用户自己决定）。
-    if (r && r.gbUnavailable && !single) continue;
+    if (r && r.GameBananaUnavailable && !single) continue;
     failedIdx.push(i); // 确实失败 或 卡住（任务已结束的无结果残留）→ 重新入队
   }
   // 2026-10-11 新增：type=error 的项（mod 解析/构建失败，无 path）也支持重试——

@@ -13,7 +13,7 @@ const { scanModDir, toTaskJson, extractLinks } = require("../server/lib/incomple
 
 // 造假 mod 目录：description.html 内嵌索引块 + 指定文件落盘（其余即「缺失」）
 function makeModDir(obj, existFiles) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-scan-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-scan-"));
   const html = "<!DOCTYPE html><html><body>" + buildIndexBlock(obj) + "</body></html>";
   fs.writeFileSync(path.join(dir, "description.html"), html, "utf8");
   for (const f of existFiles || []) fs.writeFileSync(path.join(dir, f), "x");
@@ -22,11 +22,11 @@ function makeModDir(obj, existFiles) {
 
 loggedTest(log, "scanModDir：.part 拋留 + 缺失文件 → 整理出未完成任务", () => {
   const obj = { schema: 1, modId: "54321", name: "TestMod", author: "Tester", game: "TestGame", url: "https://gamebanana.com/mods/54321", files: [{ file: "a.zip" }, { file: "b.png" }], gifs: [] };
-  const dir = makeModDir(obj, ["a.zip", "a.gbmd.part"]); // a.zip 在，b.png 缺，a.gbmd.part 拋留
+  const dir = makeModDir(obj, ["a.zip", "a.GameBanana.part"]); // a.zip 在，b.png 缺，a.GameBanana.part 拋留
   try {
     const info = scanModDir(dir);
     assert.ok(info, "有 part + 缺失 → 返回未完成信息");
-    assert.deepEqual(info.partFiles, ["a.gbmd.part"]);
+    assert.deepEqual(info.partFiles, ["a.GameBanana.part"]);
     assert.deepEqual(info.missingFiles, ["b.png"]);
     assert.equal(info.modId, "54321");
     assert.equal(info.url, "https://gamebanana.com/mods/54321");
@@ -42,7 +42,7 @@ loggedTest(log, "scanModDir：完整 mod（无 part 无缺失）→ null", () =>
 });
 
 loggedTest(log, "scanModDir：无 description.html → null", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-noscan-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-noscan-"));
   try { assert.equal(scanModDir(dir), null, "无 html → null"); }
   finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -55,7 +55,7 @@ loggedTest(log, "toTaskJson + extractLinks：导出→序列化→反序列化�
   try {
     const r1 = scanModDir(d1), r2 = scanModDir(d2);
     const taskJson = toTaskJson([r1, r2]);
-    assert.equal(taskJson.schema, "gbmd-tasks-v1");
+    assert.equal(taskJson.schema, "GameBanana-tasks-v1");
     assert.equal(taskJson.count, 2);
     assert.equal(taskJson.tasks.length, 2);
     assert.deepEqual(taskJson.tasks[0].missingFiles, ["a.zip"]);

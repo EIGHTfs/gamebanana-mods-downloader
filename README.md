@@ -28,7 +28,7 @@ npx gamebanana-mods-downloader --port <端口>
 | 网页设置 | 下载路径、Cookie、密码、映射、并发数 | 网页「设置」 |
 | 下载进度 | 实时状态、进度条、预览图、单条重试 | 网页「下载进度」 |
 | 主题切换 | 白天 / 夜间一键切换 | 网页右上角 |
-| 油猴脚本 | GB 页面一键发送到服务器 | `/gamebanana-cookie-userscript.user.js` |
+| 油猴脚本 | GameBanana 页面一键发送到服务器 | `/gamebanana-cookie-userscript.user.js` |
 | 浏览器扩展 | Chrome MV3 扩展 + 原生消息宿主 | `crx/` |
 
 ## 环境要求
@@ -170,7 +170,7 @@ curl -s http://<本机IP>:8642/api/task
 
 ```bash
 node --test                     # 自动发现 test/**/*.test.cjs
-node test/gb-verify.cjs         # 联网校验：按角色链路的四项能力
+node test/GameBanana-verify.cjs         # 联网校验：按角色链路的四项能力
 ```
 
 ## 文档索引

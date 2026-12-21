@@ -2,10 +2,10 @@
 "use strict";
 
 import {
-  GB_SEARCH_API, ACCEPT_JSON, SEARCH_PAGE_SIZE, SEARCH_ORDER
+  GAMEBANANA_SEARCH_API, ACCEPT_JSON, SEARCH_PAGE_SIZE, SEARCH_ORDER
 } from "./constants.js";
 import { fetchWithTimeout, serverApi, probeEnv } from "./probe.js";
-import { gbCookieHeader } from "./cookie.js";
+import { GameBananaCookieHeader } from "./cookie.js";
 
 function mapSearchResults(list) {
   return (list || []).map((it) => ({
@@ -22,8 +22,8 @@ async function keywordSearch(query, game) {
     if (r && r.ok) return { ok: true, results: mapSearchResults(r.results) };
     if (r && r.error) return { ok: false, error: r.error };
   }
-  const url = GB_SEARCH_API + "?_sOrder=" + SEARCH_ORDER + "&_idGameRow=0&_nPerpage=" + SEARCH_PAGE_SIZE + "&_sModelName=Mod&_sName=" + encodeURIComponent(query || "");
-  const r = await fetchWithTimeout(url, { headers: { Cookie: await gbCookieHeader(), Accept: ACCEPT_JSON } });
+  const url = GAMEBANANA_SEARCH_API + "?_sOrder=" + SEARCH_ORDER + "&_idGameRow=0&_nPerpage=" + SEARCH_PAGE_SIZE + "&_sModelName=Mod&_sName=" + encodeURIComponent(query || "");
+  const r = await fetchWithTimeout(url, { headers: { Cookie: await GameBananaCookieHeader(), Accept: ACCEPT_JSON } });
   if (!r.ok) return { ok: false, error: "搜索 HTTP " + r.status };
   const j = await r.json();
   const recs = j._aRecords || j || [];

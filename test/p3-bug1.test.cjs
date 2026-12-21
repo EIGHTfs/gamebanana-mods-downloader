@@ -7,9 +7,9 @@ const os = require("node:os");
 const path = require("node:path");
 // 2026-10-18：必须隔离 —— hash-index 在**模块加载期**就解析 GBMD_JSON_DIR，不设会直接写项目真实的
 //   json/index/。以前只产 .jsonl（用例末尾删掉就干净），现在索引可能落在 json/index/index.db，
-//   跨次运行残留会让「新增条数」断言变成 0（实测踩到：第二次跑 gbAdded=0）。
+//   跨次运行残留会让「新增条数」断言变成 0（实测踩到：第二次跑 GameBananaAdded=0）。
 //   这里统一指向临时目录，进程退出时清理。
-const TMP_JSON = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-p3-json-"));
+const TMP_JSON = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-p3-json-"));
 process.env.GBMD_JSON_DIR = TMP_JSON;
 process.on("exit", () => {
   try { fs.rmSync(TMP_JSON, { recursive: true, force: true }); } catch (_) {}
@@ -31,17 +31,17 @@ loggedTest(log, "bug#1 接线：downloader require hash-index + finalizeHtmls �
 });
 
 loggedTest(log, "bug#1 行为：ingestModDir 读 description.html 入索引（saved:1）", () => {
-  const tmp = path.join(os.tmpdir(), "gbmd-p3-" + process.pid);
+  const tmp = path.join(os.tmpdir(), "GameBanana-p3-" + process.pid);
   fs.mkdirSync(tmp, { recursive: true });
   const obj = {
     schema: 1, game: "TestGameP3", modId: "999", name: "T", author: "A",
     url: "https://gamebanana.com/mods/999",
-    files: [{ file: "a.zip", gbMd5: "deadbeefdeadbeefdeadbeefdeadbeef", hash: "deadbeefdeadbeefdeadbeefdeadbeef" }]
+    files: [{ file: "a.zip", GameBananaMd5: "deadbeefdeadbeefdeadbeefdeadbeef", hash: "deadbeefdeadbeefdeadbeefdeadbeef" }]
   };
   fs.writeFileSync(path.join(tmp, "description.html"), "<x>" + indexHtml.buildIndexBlock(obj) + "</x>");
   const r = hashIndex.ingestModDir(tmp);
   assert.equal(r.saved, 1);
-  assert.ok(r.gbAdded >= 1, "应入 GB 表");
+  assert.ok(r.GameBananaAdded >= 1, "应入 GameBanana 表");
   fs.rmSync(tmp, { recursive: true, force: true });
   // 索引副作用随 TMP_JSON 一起在进程退出时清理（见文件头说明），不再动项目真实 json/index/
 });

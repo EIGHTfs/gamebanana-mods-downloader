@@ -3,22 +3,22 @@
 
 import { serverApi } from "./probe.js";
 
-async function gbCookieHeader() {
+async function GameBananaCookieHeader() {
   const cookies = await chrome.cookies.getAll({ domain: "gamebanana.com" });
   return cookies.map((c) => c.name + "=" + c.value).join("; ");
 }
 
 async function sendCookieToServer() {
-  const cookie = await gbCookieHeader();
+  const cookie = await GameBananaCookieHeader();
   if (!cookie) throw new Error("当前浏览器没有 GameBanana Cookie");
-  const r = await serverApi("/api/settings", "POST", { gbCookie: cookie });
+  const r = await serverApi("/api/settings", "POST", { GameBananaCookie: cookie });
   if (!r || r.ok === false) throw new Error((r && r.error) || "发送失败");
   return { ok: true };
 }
 
 async function injectCookieFromServer() {
   const r = await serverApi("/api/cred", "GET");
-  const raw = (r && (r.cookie || r.gbCookie)) || "";
+  const raw = (r && (r.cookie || r.GameBananaCookie)) || "";
   if (!raw) throw new Error("服务端没有 Cookie");
   const parts = raw.split(";").map((s) => s.trim()).filter(Boolean);
   let count = 0;
@@ -33,4 +33,4 @@ async function injectCookieFromServer() {
   return { ok: true, count };
 }
 
-export { gbCookieHeader, sendCookieToServer, injectCookieFromServer };
+export { GameBananaCookieHeader, sendCookieToServer, injectCookieFromServer };

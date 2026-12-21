@@ -1,12 +1,13 @@
 // ============================================================
-// gbmd-v3 - 未完成任务扫描（#16-A，2026-09-02）
+// GameBanana v3 - 未完成任务扫描（#16-A，2026-09-02）
 // 扫描全部游戏根目录的 description.html，找出「未下载完」的 mod：
-//   - 目录里有 .part / .gbmd.part 残留文件（下载中断/进行中）
+//   - 目录里有 .part / .GameBanana.part 残留文件（下载中断/进行中）
 //   - html 索引里记录了文件（obj.files），但本地对应文件缺失（未下载完 / 被清理）
 // 整理成任务 json（含 modUrl / name / game / modDir / 缺失文件列表），
 //   可一键加入下载任务（/api/download links）或导出/导入任务 json。
 // ============================================================
 "use strict";
+const { prefixed } = require("../config/prefix.ts");
 
 const fs = require("fs");
 const path = require("path");
@@ -51,7 +52,7 @@ function scanModDir(dir) {
   const partFiles = [];
   try {
     for (const f of fs.readdirSync(dir)) {
-      if (/\.(part|gbmd\.part)$/i.test(f) || /\.part$/i.test(f)) partFiles.push(f);
+      if (/\.part$/i.test(f)) partFiles.push(f);
     }
   } catch (_) {}
 
@@ -106,10 +107,10 @@ async function scanIncomplete() {
 
 // parseIndexObj 抽到 lib/index-html.js（P2 去重）
 
-// 任务 json 导出格式（#16-B 导入用）：{ schema:"gbmd-tasks-v1", tasks:[{...}] }
+// 任务 json 导出格式（#16-B 导入用）：{ schema: prefixed("tasks-v1"), tasks:[{...}] }
 function toTaskJson(results) {
   return {
-    schema: "gbmd-tasks-v1",
+    schema: prefixed("tasks-v1"),
     exportedAt: new Date().toISOString(),
     count: results.length,
     tasks: results.map((r) => ({

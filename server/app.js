@@ -1,17 +1,18 @@
 // ============================================================
-// gbmd-v3 - HTTP 入口（零依赖，模板化装配）
+// GameBanana v3 - HTTP 入口（零依赖，模板化装配）
 // 装配顺序：framework 提供 HTTP 服务/鉴权门/静态文件/路由工厂，
 //           本文件只做：配置/鉴权初始化 + 业务路由挂载 + 启动钩子。
 // 保留：搜索（关键词/按时间）、下载（四步流程）、设置（读 gamebanana.com.json
-//       设置游戏下载路径）、文件夹合并、网页界面框架、gbCookie + 登录状态检测、
+//       设置游戏下载路径）、文件夹合并、网页界面框架、GameBananaCookie + 登录状态检测、
 //       油猴脚本分发、资源版本注入、API 日志过滤
 // ============================================================
 "use strict";
+const { cookieName } = require("./config/prefix.ts");
 
 const path = require("path");
 const fs = require("fs");
 
-const { createServer, appLog, sendJson, createRoute, auth: gbAuth } = require("./core/index.js");
+const { createServer, appLog, sendJson, createRoute, auth: GameBananaAuth } = require("./core/index.js");
 // 2026-10-11：IO 监测（读/写速率 + 归因），见 lib/io-monitor.js
 const ioMonitor = require("./lib/io-monitor");
 const cfg = require("./config");
@@ -156,7 +157,7 @@ async function main() {
 
   const server = createServer({
     config: cfg,
-    auth: gbAuth,
+    auth: GameBananaAuth,
     publicDir: PUBLIC_DIR,
     routes: routes,
     publicRoutes: publicRoutes,
@@ -177,7 +178,7 @@ async function main() {
           const st = ioMonitor.start({ intervalMs: 10000, logThresholdMBps: 2 });
           appLog && appLog("[io] 监测已启动: " + JSON.stringify(st));
         } catch (_) { /* 监测失败不影响启动 */ }
-        console.log(`[hash-index] 已加载: GB 表 ${r.gb} 条, 本地表 ${r.local} 条`);
+        console.log(`[hash-index] 已加载: GameBanana 表 ${r.GameBanana} 条, 本地表 ${r.local} 条`);
       } catch (e) {
         console.log("[hash-index] 加载失败: " + (e && e.message));
       }
@@ -187,7 +188,7 @@ async function main() {
       }, () => { /* auto-update 内部已打印 */ });
 
       console.log("==============================================");
-      console.log("gbmd-v3 server 已启动");
+      console.log("GameBanana v3 server 已启动");
       console.log(`  本机访问: http://127.0.0.1:${port}`);
       console.log(`  局域网访问: http://<本机IP>:${port}`);
       if (!cfg.hasPassword()) {
@@ -208,8 +209,8 @@ async function main() {
 // 会话清理：每小时清过期 session（auth 由 framework 提供）
 //runtime-manifest.json file json/sessions.json watch=skip desc=会话持久化（登录态，运行期频繁写）
 // 会话统一放运行态目录 json/（与 iwara 一致）；原先落在 server/ 下，重启/更新时易被当代码处理
-gbAuth.init({ sessionFile: require("./store/json-dir.js").jsonFile("sessions.json"), cookieName: "gbmd_session" });
-gbAuth.startCleanup();
+GameBananaAuth.init({ sessionFile: require("./store/json-dir.js").jsonFile("sessions.json"), cookieName: cookieName("session") });
+GameBananaAuth.startCleanup();
 
 main().catch((e) => {
   console.error("[启动失败] " + (e && e.message));

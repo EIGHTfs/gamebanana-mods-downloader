@@ -32,7 +32,7 @@ function makeTask(n) {
   for (let i = 0; i < n; i++) {
     items.push({
       type: "file", url: "https://gamebanana.com/dl/" + (1800000 + i), path: "/x/y/" + i + ".zip",
-      displayName: i + ".zip", gbMd5: "a".repeat(32), size: 1000000 + i, targetDir: "/x/y",
+      displayName: i + ".zip", GameBananaMd5: "a".repeat(32), size: 1000000 + i, targetDir: "/x/y",
       modId: String(600000 + i), modName: "mod" + i, modUrl: "https://gamebanana.com/mods/" + (600000 + i),
       author: "a", game: "g", exists: true
     });
@@ -198,7 +198,7 @@ loggedTest(log, "批量中只增不删：追加新项后已完成项全部保留
     for (let i = 1000; i < 1100; i++) {
       task.items.push({
         type: "file", url: "https://gamebanana.com/dl/" + i, path: "/x/" + i + ".zip",
-        displayName: i + ".zip", gbMd5: "b".repeat(32), size: i, targetDir: "/x",
+        displayName: i + ".zip", GameBananaMd5: "b".repeat(32), size: i, targetDir: "/x",
         modId: String(i), modName: "add" + i, modUrl: "https://gamebanana.com/mods/" + i,
         author: "b", game: "g", exists: false
       });

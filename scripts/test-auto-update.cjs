@@ -38,7 +38,7 @@ section("1. isExcluded 排除规则");
     "json/userdata-manifest.json", "server/server.log", "gamebanana-mods-downloader.pid",
     "test/logs/smoke.log", "@eaDir", "json/@eaDir/x.json", "node_modules",
     ".auto-update-tmp/repo.tar.gz", ".auto-update-state.json",
-    "release/gbmd.zip", "dist/x.js",
+    "release/GameBanana.zip", "dist/x.js",
     // 2026-10-11 修：start*.sh 属「重启入口」，2026-10-08 起被显式排除（保护启停脚本不被远端旧版覆盖）——
     //   断言随之从「放行」改为「排除」，与 server/update/auto-update.js 的排除表保持一致。
     "start.sh", "start-linux.sh", "start-macos.sh"
@@ -57,7 +57,7 @@ section("1. isExcluded 排除规则");
 // ---------- 2) copyTreeSafe 沙箱复制 ----------
 section("2. copyTreeSafe 沙箱复制");
 {
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-e2e-"));
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-e2e-"));
   try {
     const src = path.join(sandbox, "src");
     fs.mkdirSync(path.join(src, "server", "lib"), { recursive: true });
@@ -109,7 +109,7 @@ if (!OFFLINE) {
       }
 
       // 下载 tarball 进沙箱（与产品代码一致：sha 形式 URL，内容不可变，防 CDN 缓存拉旧包）
-      const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-e2e-net-"));
+      const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-e2e-net-"));
       try {
         const tmpDir = path.join(sandbox, ".auto-update-tmp");
         const extractDir = path.join(tmpDir, "extract");
@@ -118,7 +118,7 @@ if (!OFFLINE) {
         const url = `https://codeload.github.com/${REPO}/tar.gz/${sha}`;
         const https = require("https");
         const dl = await new Promise((resolve, reject) => {
-          https.get(url, { headers: { "User-Agent": "gbmd-test" } }, (r) => {
+          https.get(url, { headers: { "User-Agent": "GameBanana-test" } }, (r) => {
             if (r.statusCode !== 200) { reject(new Error("HTTP " + r.statusCode)); return; }
             const chunks = [];
             r.on("data", (c) => chunks.push(c));

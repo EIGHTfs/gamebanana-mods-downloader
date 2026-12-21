@@ -1,7 +1,7 @@
 // ============================================================
 // 工具自探测（框架层 · 通用）——统一「项目需要的工具能否自探测」的查找逻辑
 //
-// 背景：gallery/gbmd/iwara 各自实现了工具查找（gif.js 的 ffmpeg、archive.js 的 7z、
+// 背景：gallery/GameBanana/iwara 各自实现了工具查找（gif.js 的 ffmpeg、archive.js 的 7z、
 //   data-backup.js 的 zip/unzip），逻辑重复且能力不一：
 //   · gif.js  环境变量 → tools/（含可用性实测 + lib）→ 系统路径   （完善）
 //   · archive.js 只 exists 检查、无可用性校验、无环境变量、无 PATH 兜底（最弱）

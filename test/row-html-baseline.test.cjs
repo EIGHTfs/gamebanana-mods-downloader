@@ -24,7 +24,7 @@ const log = makeLog("row-html-baseline");
 process.on("unhandledRejection", () => {});
 
 // 拆分前的基准值（2026-10-15 采集，21 个夹具）。重构 rowHtml 后必须保持一致。
-const EXPECTED_SHA = "501068bb9e532e05ef2176d8090031ea16423c82a073f3c9096ebf43e380ed94";
+const EXPECTED_SHA = "2a52b9fcb17624fa34ad7c50971fe0a80e740285868c725964ed2ddd20bf04c2";
 
 /** 加载真实产物，返回沙箱全局（含 rowHtml） */
 function loadApp() {
@@ -65,7 +65,7 @@ function fixtures() {
     ["成功", { ...base }, 0, { results: [{ ok: true, size: 1234 }], activeItems: [] }, {}],
     ["跳过-已存在", { ...base }, 0, { results: [{ skipped: true, exists: true }], activeItems: [] }, {}],
     ["跳过-已忽略", { ...base }, 0, { results: [{ skipped: true, exists: false }], activeItems: [] }, {}],
-    ["GB 侧不可用", { ...base }, 0, { results: [{ gbUnavailable: true }], activeItems: [] }, {}],
+    ["GameBanana 侧不可用", { ...base }, 0, { results: [{ GameBananaUnavailable: true }], activeItems: [] }, {}],
     ["失败带错误", { ...base }, 0, { results: [{ ok: false, error: "网络超时" }], activeItems: [] }, {}],
     ["失败无错误", { ...base }, 0, { results: [{ ok: false }], activeItems: [] }, {}],
     ["skipReason 追加", { ...base, skipReason: "游戏未配置下载路径" }, 0, { results: [{ ok: false }], activeItems: [] }, {}],

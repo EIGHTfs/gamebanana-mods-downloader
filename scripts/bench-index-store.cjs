@@ -101,13 +101,13 @@ function fmtDist(d) {
   return "min " + fmt(d.min) + " / p50 " + fmt(d.p50) + " / avg " + fmt(d.avg) + " / max " + fmt(d.max);
 }
 
-/** 合成一条记录（形态与真实索引一致：gb/local/name 三段 + 中等体积值） */
+/** 合成一条记录（形态与真实索引一致：GameBanana/local/name 三段 + 中等体积值） */
 function synthRecords(baseIdx, count, out) {
   for (let i = 0; i < count; i++) {
     const h = (baseIdx.toString(16) + i.toString(16)).padStart(32, "0").slice(0, 32);
     const modId = String(100000 + baseIdx * 1000 + (i % 500));
-    out.push({ t: "gb", k: h, v: { modId, modName: "Mod " + modId, author: "author" + (i % 40), game: "Game" + baseIdx, url: "https://gamebanana.com/mods/" + modId, fileName: "file_" + i + ".zip", gbMd5: h } });
-    out.push({ t: "local", k: h, v: { modId, modDir: "<ROOT>/Game" + baseIdx + "/Mods/" + modId, file: "file_" + i + ".zip", hash: h, gbMd5: h, kind: "file" } });
+    out.push({ t: "GameBanana", k: h, v: { modId, modName: "Mod " + modId, author: "author" + (i % 40), game: "Game" + baseIdx, url: "https://gamebanana.com/mods/" + modId, fileName: "file_" + i + ".zip", GameBananaMd5: h } });
+    out.push({ t: "local", k: h, v: { modId, modDir: "<ROOT>/Game" + baseIdx + "/Mods/" + modId, file: "file_" + i + ".zip", hash: h, GameBananaMd5: h, kind: "file" } });
     out.push({ t: "name", k: "file_" + i + ".zip", v: { modId, modName: "Mod " + modId, game: "Game" + baseIdx, fileName: "file_" + i + ".zip", kind: "file" } });
   }
 }

@@ -6,4 +6,4 @@
 # 仅豁免这三个文件，同目录其他文件照常审计。
 crx/extension/popup.js
 scripts/gamebanana-cookie-userscript.user.js
-scripts/gb-login-diag.user.js
+scripts/GameBanana-login-diag.user.js

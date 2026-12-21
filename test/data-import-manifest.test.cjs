@@ -18,7 +18,7 @@ const LOCAL_M = { schema: 1, app: "gamebanana-mods-downloader", files: [{ rel: "
 
 // 造一个解压目录：内含伪造清单 + 可选伪造文件（不写真实 APP_ROOT）
 function makeOut(forgedFiles, forgedDirs, forgedFilesInZip) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-test-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-test-"));
   const outDir = path.join(tmp, "out");
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, "userdata-manifest.json"), JSON.stringify({

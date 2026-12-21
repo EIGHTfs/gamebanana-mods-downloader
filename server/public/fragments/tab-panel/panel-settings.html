@@ -99,7 +99,7 @@
 
     <div class="card">
       <h2>HTML 反查</h2>
-      <p class="hint">输入文件 hash（md5）<b>或图片原始短名</b>（GB 原名），反查它属于哪个 mod。三索引：GB 信息表（hash → 线上 mod 信息）+ 本地表（hash → 实际下载位置）+ HTML 表（GB 原名短名 → mod，扫描全部 description.html）。</p>
+      <p class="hint">输入文件 hash（md5）<b>或图片原始短名</b>（GameBanana 原名），反查它属于哪个 mod。三索引：GameBanana 信息表（hash → 线上 mod 信息）+ 本地表（hash → 实际下载位置）+ HTML 表（GameBanana 原名短名 → mod，扫描全部 description.html）。</p>
       <div class="row">
         <input type="text" id="hashInput" placeholder="hash 或图片短名" style="width:340px">
         <button id="hashQueryBtn" type="button">查询</button>
@@ -119,7 +119,7 @@
         <span class="status" id="scanIncompleteStatus"></span>
       </div>
       <!-- 2026-10-12：重建索引新增两个可选动作（**都默认不勾**）——
-           ① 重写 HTML：把「描述区 GB 图片外链本地化」等生成侧修复应用到**存量** HTML
+           ① 重写 HTML：把「描述区 GameBanana 图片外链本地化」等生成侧修复应用到**存量** HTML
               （实测 ≈6.5ms/目录，16k 目录 ≈1 分 45 秒，轻活；与重建索引同一遍遍历完成，不二次走盘）
            ② 补算 md5：⚠️ 重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
               曾把 /api/task 拖到无响应）⇒ 只在空闲、确实需要时勾 -->

@@ -4,7 +4,7 @@
 import { TASK_STATES } from "./constants.js";
 import { normalizeServerBase, getSettings, saveSettings } from "./settings.js";
 import { nativeRequest, probeEnv } from "./probe.js";
-import { gbCookieHeader, sendCookieToServer, injectCookieFromServer } from "./cookie.js";
+import { GameBananaCookieHeader, sendCookieToServer, injectCookieFromServer } from "./cookie.js";
 import { keywordSearch, timeSearch, searchStatus, stopSearch } from "./search.js";
 
 /* ---------- 下载调度（调用 download.js 或直接分发）---------- */

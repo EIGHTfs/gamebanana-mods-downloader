@@ -24,11 +24,11 @@ loggedTest(log, "parseIndexObj/buildIndexBlock 往返一致（原行为不变）
   assert.deepEqual(indexHtml.parseIndexObj(html), obj);
   assert.equal(indexHtml.parseIndexObj(""), null);           // 空输入
   assert.equal(indexHtml.parseIndexObj("<html></html>"), null); // 无索引块
-  assert.equal(indexHtml.parseIndexObj('<script id="gbmd-index" type="application/json">{"x":1}</script>'), null); // schema!==1 无效
+  assert.equal(indexHtml.parseIndexObj('<script id="GameBanana-index" type="application/json">{"x":1}</script>'), null); // schema!==1 无效
 });
 
 loggedTest(log, "readIndexObj 读 description.html（原行为不变）", () => {
-  const tmp = path.join(os.tmpdir(), "gbmd-p2-" + process.pid);
+  const tmp = path.join(os.tmpdir(), "GameBanana-p2-" + process.pid);
   fs.mkdirSync(tmp, { recursive: true });
   const obj = { schema: 1, name: "rt" };
   fs.writeFileSync(path.join(tmp, "description.html"), "<x>" + indexHtml.buildIndexBlock(obj) + "</x>");

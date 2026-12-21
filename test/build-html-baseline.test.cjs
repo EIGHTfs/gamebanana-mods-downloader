@@ -24,7 +24,7 @@ const log = makeLog("build-html-baseline");
 
 // 基准值（14 个夹具，时区已钉死在 Asia/Shanghai ⇒ 与宿主无关、可跨机复跑）。
 // 拆 genIndexHtml / finalizeHtmls 后必须保持一致。
-const EXPECTED_SHA = "d77a827a995154e6b19b55f7deea83a9d6f7643c21f5916b4aa07960c7578452";
+const EXPECTED_SHA = "8d4efa00003b04e7899ee03b54f601e34308f444c51e67f97a027d4bbb688a73";
 
 /** 覆盖 buildHtmlContent 各分支的 fixture（都不传 absDir，文件状态显式给，避免依赖磁盘） */
 function fixtures() {
@@ -33,7 +33,7 @@ function fixtures() {
     ["空集合", { name: "A", author: "B", files: [], images: [], text: "" }],
     ["文件三态（已下载/未下载/未知）", {
       name: "A", files: [
-        { file: "a.zip", size: 1024, gbMd5: "abc", exists: true },
+        { file: "a.zip", size: 1024, GameBananaMd5: "abc", exists: true },
         { file: "b.zip", size: 2048, exists: false },
         { file: "c.zip", size: 0, hash: "h", exists: undefined }
       ]
@@ -54,12 +54,12 @@ function fixtures() {
     ["仅 superCategory", { name: "A", superCategory: "Mods" }],
     ["HTML 转义", {
       name: '<A & "B">', author: "<b>", text: "<script>x</script>",
-      files: [{ file: "<f>.zip", size: 1, gbMd5: "<m>", exists: true }]
+      files: [{ file: "<f>.zip", size: 1, GameBananaMd5: "<m>", exists: true }]
     }],
     ["时间字段（秒级与毫秒级）", { name: "A", dateAdded: 1700000000, dateModified: 1700000000000 }],
     ["无描述占位", { name: "A", text: "" }],
     ["绝对 dir 触发磁盘存在性检查", {
-      name: "A", dir: "/tmp", files: [{ file: "gbmd-baseline-not-exist-9f3a.zip", size: 1 }]
+      name: "A", dir: "/tmp", files: [{ file: "GameBanana-baseline-not-exist-9f3a.zip", size: 1 }]
     }]
   ];
 }

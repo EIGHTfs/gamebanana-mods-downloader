@@ -40,7 +40,7 @@ LOG_FILE="$DATA_ROOT/logs/server.log"
 # 与服务端同源：config.json 在 <数据根>/server/ 下（见 server/lib/config.js）
 CONFIG_FILE="$DATA_ROOT/server/config.json"
 # 默认端口：优先读 server/config.schema.json 的 port.default —— 各项目端口不同
-#   （gallery 8081、gbmd/iwara 8642），通用脚本不该写死某一个项目的端口。
+#   （gallery 8081、GameBanana/iwara 8642），通用脚本不该写死某一个项目的端口。
 #   读不到（未声明/无 schema）才回落到 8642。
 SCHEMA_PORT=""
 if [ -f "$ROOT/server/config.schema.json" ]; then
@@ -67,7 +67,7 @@ dim()  { printf '%s%s%s\n' "$C_DIM" "$*" "$C_RESET"; }
 
 # 历史 PID 位置（迁移兼容）：老版本把这些 PID 落在 server/ 或 /tmp。
 # 只按「本项目名」枚举，不硬编码具体项目——否则换项目名后这里就成了死代码
-# （曾写死 gbmd.pid / gbmd-macos.pid，别的项目复用时既清不掉旧 PID 也读不到）。
+# （曾写死 GameBanana.pid / GameBanana-macos.pid，别的项目复用时既清不掉旧 PID 也读不到）。
 legacy_pid_files() {
   printf '%s\n' \
     "$SERVER_DIR/app.pid" \

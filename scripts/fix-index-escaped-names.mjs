@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // ============================================================
-// scripts/fix-index-escaped-names.mjs —— 一次性修复「GB 转义名」产生的索引文件名
+// scripts/fix-index-escaped-names.mjs —— 一次性修复「GameBanana 转义名」产生的索引文件名
 //
 // 背景（2026-10-12）：GameBanana 早期返回的游戏名里带 Java 风格转义，例如
 //   Arknights#Uff1aEndfield      （#Uff1a 就是 \uFF1A = 全角冒号「：」）
-//   后来 GB 改回正常名字（Arknights: Endfield），经 mapping.sanitizeName 变成
+//   后来 GameBanana 改回正常名字（Arknights: Endfield），经 mapping.sanitizeName 变成
 //   Arknights：Endfield —— 于是 json/index/ 下**两个文件并存**（同一批数据被读两份）。
 //
 // 本脚本：把带 #UXXXX 的旧文件**合并进**正确文件（按 sanitizeName 后的名字），
@@ -46,7 +46,7 @@ function mergeMaps(base, extra) {
 }
 
 function countOf(obj) {
-  return ["gb", "local", "name"].reduce((n, k) => n + Object.keys((obj && obj[k]) || {}).length, 0);
+  return ["GameBanana", "local", "name"].reduce((n, k) => n + Object.keys((obj && obj[k]) || {}).length, 0);
 }
 
 if (!fs.existsSync(INDEX_DIR)) {
@@ -87,7 +87,7 @@ for (const f of targets) {
   const goodCount = countOf(goodObj);
   let conflicts = [];
   const out = { ...goodObj };
-  for (const key of ["gb", "local", "name"]) {
+  for (const key of ["GameBanana", "local", "name"]) {
     const r = mergeMaps(goodObj[key], srcObj[key]);
     out[key] = r.out;
     conflicts = conflicts.concat(r.conflicts.map((c) => `${key}:${c}`));

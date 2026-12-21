@@ -12,7 +12,7 @@ const fs = require("fs");
 const os = require("os");
 
 // 隔离测试目录（不污染真实 json/）
-const TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "gbmd-p4-"));
+const TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-p4-"));
 process.env.GBMD_DATA_DIR = TEST_DIR;
 
 // 清除 require 缓存，让 auth.js 用新的 GBMD_DATA_DIR
@@ -35,7 +35,7 @@ test.after(() => {
 //   · 清理方法名是 pruneExpired（旧名 cleanupExpired）；isValidSession/destroySession 同步
 //   断言统一用「相对条数」，避免用例间共享内存会话导致相互污染。
 test("P4 auth: pruneExpired 删除过期 session", () => {
-  auth.init({ sessionFile: path.join(TEST_DIR, "sessions.json"), cookieName: "gbmd_test_session" });
+  auth.init({ sessionFile: path.join(TEST_DIR, "sessions.json"), cookieName: "GameBanana_test_session" });
   const expired = auth.createSession({ hours: -1 });   // 负数小时 → expiresAt 已是过去
   const valid = auth.createSession({ hours: 1 });
   const before = auth.loadSessions();
@@ -61,7 +61,7 @@ test("P4 auth: startCleanup/stopCleanup 管理 timer", () => {
 
 test("P4 auth: createSession 返回 64 位 hex token 并写入磁盘", () => {
   const sessionFile = path.join(TEST_DIR, "sessions-create.json");
-  auth.init({ sessionFile, cookieName: "gbmd_test_session" });
+  auth.init({ sessionFile, cookieName: "GameBanana_test_session" });
   const { token } = auth.createSession({ hours: 72 });
   assert.ok(token && token.length === 64, "token 为 64 位 hex");
   assert.equal(auth.isValidSession(token), true);
@@ -79,7 +79,7 @@ test("P4 auth: isValidSession 过期 token 返回 false 并删除", () => {
 
 test("P4 auth: destroySession 删除并写盘", () => {
   const sessionFile = path.join(TEST_DIR, "sessions-destroy.json");
-  auth.init({ sessionFile, cookieName: "gbmd_test_session" });
+  auth.init({ sessionFile, cookieName: "GameBanana_test_session" });
   const { token } = auth.createSession({ hours: 1 });
   const before = auth.loadSessions();
   auth.destroySession(token);
@@ -90,7 +90,7 @@ test("P4 auth: destroySession 删除并写盘", () => {
 
 test("P4 fs-async: readJson/writeJson 往返", async () => {
   const file = path.join(TEST_DIR, "test-data.json");
-  const data = { name: "gbmd", version: "4.7.1", items: [1, 2, 3] };
+  const data = { name: "GameBanana", version: "4.7.1", items: [1, 2, 3] };
   await fsAsync.writeJson(file, data);
   const read = await fsAsync.readJson(file, null);
   assert.deepEqual(read, data);

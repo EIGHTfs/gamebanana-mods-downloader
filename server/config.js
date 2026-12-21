@@ -1,5 +1,5 @@
 // ============================================================
-// gbmd-v3 - 配置管理（零依赖）
+// GameBanana v3 - 配置管理（零依赖）
 // config.json 自动生成，缺失时使用默认值。密码 scrypt 哈希存储。
 // 下载根目录不再放 config.json（旧版 gamesRootMap 已移除）——
 // 改为读 json/gamebanana.com.json 的 downloadPath（网页设置直接改这个文件）。
@@ -40,10 +40,10 @@ const DEFAULT_CONFIG = {
   passwordHash: "",
   passwordSalt: "",
   // GameBanana 登录 cookie（NSFW/需登录文件下载用），手动从浏览器抓取填入
-  gbCookie: "",
+  GameBananaCookie: "",
   // 2026-09-01 用户发现：GameBanana 会话绑定创建会话时的浏览器 UA（必须带 Edg/ 等标识才识别）。
   // 用户用 Edge 登录 → 默认 Edge UA；换了浏览器登录请同步改这里。
-  gbUserAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0",
+  GameBananaUserAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0",
   // 会话超时（小时），到期需重新登录
   sessionHours: 72,
   // 2026-09-13：记住设备会话时长（小时，默认 30 天）——登录勾选「记住此设备」时生效
@@ -136,7 +136,7 @@ function hasPassword() {
 }
 
 // ---------- 游戏列表（json/gamebanana.com.json）----------
-// 记录：游戏名（GB 英文名做 key，网页显示中文 cn）、香蕉网 id、下载目录路径根目录（downloadPath）
+// 记录：游戏名（GameBanana 英文名做 key，网页显示中文 cn）、香蕉网 id、下载目录路径根目录（downloadPath）
 function readGame() {
   if (!fs.existsSync(GAME_PATH)) {
     writeGame({});

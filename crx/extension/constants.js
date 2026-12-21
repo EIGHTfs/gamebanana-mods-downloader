@@ -1,10 +1,10 @@
 "use strict";
 
 // GameBanana API 基础 URL
-const GB_API_BASE = "https://gamebanana.com/apiv11";
-const GB_MOD_API = GB_API_BASE + "/Mod";
-const GB_SEARCH_API = GB_API_BASE + "/Util/Search/Results";
-const GB_DOWNLOAD_BASE = "https://gamebanana.com/dl/";
+const GAMEBANANA_API_BASE = "https://gamebanana.com/apiv11";
+const GAMEBANANA_MOD_API = GAMEBANANA_API_BASE + "/Mod";
+const GAMEBANANA_SEARCH_API = GAMEBANANA_API_BASE + "/Util/Search/Results";
+const GAMEBANANA_DOWNLOAD_BASE = "https://gamebanana.com/dl/";
 
 // HTTP 头
 const CONTENT_TYPE_JSON = "application/json";
@@ -48,10 +48,10 @@ const NATIVE_HOST = "com.gamebanana.mods.downloader.host";
 
 // 导出（ES Module 语法，但 Chrome 扩展用全局变量）
 if (typeof globalThis !== "undefined") {
-  globalThis.GB_API_BASE = GB_API_BASE;
-  globalThis.GB_MOD_API = GB_MOD_API;
-  globalThis.GB_SEARCH_API = GB_SEARCH_API;
-  globalThis.GB_DOWNLOAD_BASE = GB_DOWNLOAD_BASE;
+  globalThis.GAMEBANANA_API_BASE = GAMEBANANA_API_BASE;
+  globalThis.GAMEBANANA_MOD_API = GAMEBANANA_MOD_API;
+  globalThis.GAMEBANANA_SEARCH_API = GAMEBANANA_SEARCH_API;
+  globalThis.GAMEBANANA_DOWNLOAD_BASE = GAMEBANANA_DOWNLOAD_BASE;
   globalThis.CONTENT_TYPE_JSON = CONTENT_TYPE_JSON;
   globalThis.ACCEPT_JSON = ACCEPT_JSON;
   globalThis.FETCH_TIMEOUT_MS = FETCH_TIMEOUT_MS;

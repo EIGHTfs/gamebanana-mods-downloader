@@ -1,23 +1,24 @@
 // ============================================================
-// gbmd - 路由：搜索（关键词 / 按时间 / 状态 / 缓存导入导出）
+// GameBanana - 路由：搜索（关键词 / 按时间 / 状态 / 缓存导入导出）
 // P1 从 app.js 拆分。
 // ============================================================
 "use strict";
+const { prefixed } = require("../config/prefix.ts");
 
 const { createRoute, sendJson, readBody } = require("../core/index.js");
 const search = require("../lib/search");
 const cfg = require("../config");
-const gbApi = require("../lib/gb-api");
+const GameBananaApi = require("../lib/GameBananaApi");
 const searchDateRange = require("../search/search-date-range.cjs");
 
 // 模块级 handler 工厂（keywordSearch 等）接收 api 依赖对象；
 // 模板化后由 framework + 业务模块在本地组装，工厂函数体保持原样。
-const api = { sendJson, readBody, cfg, gbApi, search, searchDateRange };
+const api = { sendJson, readBody, cfg, GameBananaApi, search, searchDateRange };
 
 module.exports = createRoute({
 
 
-  // ---- 关键词搜索（中文/变体 → 英文归一后搜 GB Results API）----
+  // ---- 关键词搜索（中文/变体 → 英文归一后搜 GameBanana Results API）----
   "GET /api/keyword-search": keywordSearch(api),
 
   // ---- 按角色分类抓取（2026-10-08）：角色网址 → catId → 该分类下全部 mod ----
@@ -45,7 +46,7 @@ module.exports = createRoute({
 //   与关键词搜索返回同一结构（results[].modId/name/profileUrl…），前端可直接复用渲染。
 //   拿不到分类网址时**回退关键词搜索**（旧缓存/新角色），并在响应里注明 mode=keyword。
 function roleMods(api) {
-  const { sendJson, cfg, gbApi } = api;
+  const { sendJson, cfg, GameBananaApi } = api;
   return async (req, res, ctx) => {
     const game = String(ctx.query.game || "").trim();
     const role = String(ctx.query.role || "").trim();
@@ -63,15 +64,15 @@ function roleMods(api) {
       dateAdded: 0, dateModified: 0, dateUpdated: 0
     });
     try {
-      let url = catUrlQ || (await gbApi.fetchRoleUrl(gameId, game, role));
+      let url = catUrlQ || (await GameBananaApi.fetchRoleUrl(gameId, game, role));
       // 角色缓存可能是旧格式（只有名字、没网址）→ 强制刷新一次补网址（两层下探会写入 _sUrl）
       if (!url && !catUrlQ) {
         try {
-          await gbApi.fetchGameCharacterList(gameId, game, true);
-          url = await gbApi.fetchRoleUrl(gameId, game, role);
+          await GameBananaApi.fetchGameCharacterList(gameId, game, true);
+          url = await GameBananaApi.fetchRoleUrl(gameId, game, role);
         } catch (_) { /* 刷新失败：走下面的报错分支 */ }
       }
-      const catId = gbApi.catIdFromUrl(url);
+      const catId = GameBananaApi.catIdFromUrl(url);
       if (!catId) {
         // 角色搜索**不走关键词搜索**（2026-10-08）：拿不到分类网址时明确报错并给出指引
         return sendJson(res, {
@@ -88,7 +89,7 @@ function roleMods(api) {
       let hasMore = false;
       let total = 0;
       for (let i = 0; i < 10 && all.length < max; i++) {
-        const r = await gbApi.fetchModsByCategory(gameId, catId, page, perpage);
+        const r = await GameBananaApi.fetchModsByCategory(gameId, catId, page, perpage);
         const recs = r.records || [];
         total = r.total || total;
         all.push(...recs);
@@ -106,7 +107,7 @@ function roleMods(api) {
 
 // 关键词搜索 handler：归一 → 变体合并搜索 → 无结果回退原词
 function keywordSearch(api) {
-  const { sendJson, cfg, gbApi } = api;
+  const { sendJson, cfg, GameBananaApi } = api;
   return async (req, res, ctx) => {
     let q = String(ctx.query.q || "").trim();
     const game = String(ctx.query.game || "").trim();
@@ -115,7 +116,7 @@ function keywordSearch(api) {
     if (!gameId) return sendJson(res, { ok: false, error: "unknown game id: " + game }, 400);
     try {
       const origQ = q;
-      q = gbApi.normalizeKeyword(game, q); // 桑多涅 → Sandrone
+      q = GameBananaApi.normalizeKeyword(game, q); // 桑多涅 → Sandrone
       const perpage = Math.min(parseInt(ctx.query.perpage, 10) || 50, 100);
       const maxResults = Math.min(parseInt(ctx.query.max || 100, 10) || 100, 500);
       // 2026-08-27：合并搜索——搜角色名时自动补搜变体（短名/中文），合并去重。
@@ -128,7 +129,7 @@ function keywordSearch(api) {
       }));
       // 归一关键词无结果且与原词不同 → 回退原词再搜一次
       if (!results.length && q !== origQ) {
-        const recs2 = await gbApi.searchGameBananaMods(gameId, origQ, perpage, 1);
+        const recs2 = await GameBananaApi.searchGameBananaMods(gameId, origQ, perpage, 1);
         const mods2 = (recs2 || []).filter((r) => r && r.id);
         for (const m of mods2) {
           if (seen.has(m.id)) continue;
@@ -177,12 +178,12 @@ function genKeywordVariants(api, game, base) {
 
 // 变体分页搜索：全部变体逐页搜到 maxResults 或 12 页，合并去重
 async function collectSearchResults(api, gameId, variants, perpage, maxResults) {
-  const { gbApi } = api;
+  const { GameBananaApi } = api;
   const all = [];
   const seen = new Set();
   for (const vq of variants) {
     for (let page = 1; page <= 12 && all.length < maxResults; page++) {
-      const recs = await gbApi.searchGameBananaMods(gameId, vq, perpage, page);
+      const recs = await GameBananaApi.searchGameBananaMods(gameId, vq, perpage, page);
       const mods = (recs || []).filter((r) => r && r.id);
       if (!mods.length) break;
       for (const m of mods) {
@@ -257,7 +258,7 @@ function exportSearchCache(api) {
     if (results) for (const rec of results) lines.push(JSON.stringify(rec));
     else lines.push(JSON.stringify(cache));   // 形状未知时整份放进一行，绝不丢数据
     res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="gbmd-search-records-${new Date().toISOString().slice(0, 10)}.jsonl"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${prefixed("search-records-")}${new Date().toISOString().slice(0, 10)}.jsonl"`);
     return res.end(lines.join("\n") + "\n");
   };
 }
