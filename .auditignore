@@ -10,3 +10,5 @@ scripts/GameBanana-login-diag.user.js
 
 # web/app.js — 前端构建产物（scripts/build-web.mjs 用 esbuild 从 web/src/ 打包生成的 IIFE，非手写）；手工改源码而非产物，审计按单函数 800+ 行误判
 web/app.js
+
+test/api-contract.test.cjs : readability/max-function-length # 契约门禁的「真实 handler 响应逐条比对」是一个顺序依赖的长场景脚本（覆盖 62 端点），拆开就失去按序执行/共享沙箱的语义；仅豁免本规则

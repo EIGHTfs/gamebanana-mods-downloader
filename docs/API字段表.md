@@ -13,8 +13,8 @@
 | `GET /api/settings` | login（需会话 Cookie） | 200 | 读取脱敏后的站点配置：**不返回 passwordHash/passwordSalt/GameBananaCookie 明文**，只以 hasGameBananaCookie 表示是否已配置 Cookie |
 | `POST /api/settings` | login（需会话 Cookie） | 200 / 400 | 保存站点配置（白名单字段；未出现的字段不动） |
 | `GET /api/io` | login（需会话 Cookie） | 200 | IO 监测快照：真实读写速率（/proc/self/io）+ 按来源标签/调用点归因 |
-| `GET /api/status` | public（无需登录） | 200 | 公开状态：是否需要首次设密码 |
-| `POST /api/status` | public（无需登录） | 200 | 同 GET /api/status（框架按 method 精确匹配，故同一逻辑另注册 POST） |
+| `GET /api/status` | public（无需登录） | 200 | 公开状态：是否需要首次设密码 + 当前会话是否已登录 |
+| `POST /api/status` | public（无需登录） | 200 | 同 GET /api/status（框架 routePublic("*") 注册，任意方法返回同一状态） |
 | `GET /api/GameBanana-login-status` | login（需会话 Cookie） | 200 | 检测当前保存的 GameBanana Cookie 是否已登录：用保存的 Cookie+UA 请求香蕉网 apiv13 Member/UiConfig（并读 Set-Cookie 里 rmc 的 Expires 算剩余天数），登录后再查 ProfilePage 取用户名 |
 | `GET /api/cred` | login（需会话 Cookie） | 200 | 明文回传当前 GameBananaCookie（读时经 cleanCookie 清洗）与保存的 UserAgent，供油猴脚本「注入登录态到浏览器」 |
 | `GET /api/games` | login（需会话 Cookie） | 200 | 读取 json/gamebanana |
@@ -258,7 +258,7 @@
 ## GET /api/status
 
 - 鉴权：`public`（public（无需登录））
-- 说明：公开状态：是否需要首次设密码。**needsAuth 只是『已设密码』**，不是已登录态（本端点不校验会话）。
+- 说明：公开状态：是否需要首次设密码 + 当前会话是否已登录。**needsAuth 只是『已设密码』**；登录态看 authed（服务端按 session 判定）。
 
 **响应**
 
@@ -270,14 +270,18 @@
 |---|---|---|---|
 | `ok` | true | 是 |  |
 | `needsSetup` | boolean | 是 | 尚未设置访问密码（true 时首次使用应先设置密码） |
-| `needsAuth` | boolean | 是 | **只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录；没有已登录字段 |
+| `needsAuth` | boolean | 是 | **只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录（登录态看 authed） |
+| `authed` | boolean | 是 | 当前请求是否已登录（服务端按会话判定）；needsAuth 只是已设密码，别拿它当登录态 |
+| `port` | number | 是 | 实际监听端口（取自本次请求 socket.localPort；取不到回落配置 port） |
+| `uptimeSec` | number | 是 | 进程已运行秒数 |
+| `version` | string | 是 | 项目 package.json 的版本号；读不到时为空串 |
 
 ---
 
 ## POST /api/status
 
 - 鉴权：`public`（public（无需登录））
-- 说明：同 GET /api/status（框架按 method 精确匹配，故同一逻辑另注册 POST）。
+- 说明：同 GET /api/status（框架 routePublic("*") 注册，任意方法返回同一状态）。
 
 **响应**
 
@@ -289,7 +293,11 @@
 |---|---|---|---|
 | `ok` | true | 是 |  |
 | `needsSetup` | boolean | 是 | 尚未设置访问密码（true 时首次使用应先设置密码） |
-| `needsAuth` | boolean | 是 | **只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录；没有已登录字段 |
+| `needsAuth` | boolean | 是 | **只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录（登录态看 authed） |
+| `authed` | boolean | 是 | 当前请求是否已登录（服务端按会话判定）；needsAuth 只是已设密码，别拿它当登录态 |
+| `port` | number | 是 | 实际监听端口（取自本次请求 socket.localPort；取不到回落配置 port） |
+| `uptimeSec` | number | 是 | 进程已运行秒数 |
+| `version` | string | 是 | 项目 package.json 的版本号；读不到时为空串 |
 
 ---
 

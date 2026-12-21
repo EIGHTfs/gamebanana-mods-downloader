@@ -112,16 +112,3 @@ module.exports = createRoute({
     return sendJson(res, ioMonitor.snapshot(), 200);
   },
 });
-
-// 公开路由（未登录可访问）：由 app.js 组装到 publicRoutes 白名单
-module.exports.public = createRoute({
-  // GET /api/status（任意方法；框架按 method 匹配，故同时注册 GET/POST）
-  "GET /api/status": (req, res) => {
-    const cfgNow = cfg.readConfig();
-    return sendJson(res, { ok: true, needsSetup: !cfgNow.passwordHash, needsAuth: !!cfgNow.passwordHash });
-  },
-  "POST /api/status": (req, res) => {
-    const cfgNow = cfg.readConfig();
-    return sendJson(res, { ok: true, needsSetup: !cfgNow.passwordHash, needsAuth: !!cfgNow.passwordHash });
-  },
-});

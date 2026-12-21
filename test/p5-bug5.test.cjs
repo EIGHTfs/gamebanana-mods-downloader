@@ -18,21 +18,17 @@ const NEW_PW = "newpass1234";
 const FIRST_PW = "firstpass1";
 const SHORT_PW = "ab";
 
-const CFG_PATH = require.resolve("../server/config");
-const ROUTE_PATH = require.resolve("../server/routes/auth");
+const CORE = require("../server/core/index.js");
+const { buildAuthRegistry } = require("../server/routes/auth-framework.js");
 
-/** 取 change-password 的 handler，并把 mock 配置注入到 require 缓存（用完即恢复） */
+/** 取 change-password 的 handler。
+ *  2026-12-21：认证路由统一走框架层 route/routes-auth.js（经 auth-framework 适配），
+ *  cfg 从 deps 注入（不再用 require.cache 造 mock 模块）。 */
 function makeChangePwHandler(cfgMock) {
-  const realCfg = require.cache[CFG_PATH];
-  require.cache[CFG_PATH] = { id: CFG_PATH, filename: CFG_PATH, loaded: true, exports: cfgMock };
-  try {
-    delete require.cache[ROUTE_PATH];              // 让路由文件重新 require，拿到本次的 mock cfg
-    const mod = require(ROUTE_PATH);
-    const entry = (mod.routes || []).find((e) => e.pattern === "/api/change-password");
-    return entry && entry.fn;
-  } finally {
-    if (realCfg) require.cache[CFG_PATH] = realCfg; else delete require.cache[CFG_PATH];
-  }
+  const registry = buildAuthRegistry({ sendJson: CORE.sendJson, readBody: CORE.readBody, cfg: cfgMock, auth: CORE.auth });
+  const entry = [...(registry.routes || []), ...(registry.publicRoutes || [])]
+    .find((e) => (e.path || e.pattern) === "/api/change-password");
+  return entry && entry.handler;
 }
 
 /** 用 mock req/res 调用 handler，返回 { statusCode, json } */

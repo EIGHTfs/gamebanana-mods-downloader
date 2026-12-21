@@ -12,7 +12,7 @@ const { cookieName } = require("./config/prefix.ts");
 const path = require("path");
 const fs = require("fs");
 
-const { createServer, appLog, sendJson, createRoute, auth: GameBananaAuth } = require("./core/index.js");
+const { createServer, appLog, sendJson, readBody, createRoute, auth: GameBananaAuth } = require("./core/index.js");
 // 2026-10-11：IO 监测（读/写速率 + 归因），见 lib/io-monitor.js
 const ioMonitor = require("./lib/io-monitor");
 const cfg = require("./config");
@@ -89,12 +89,15 @@ function serveUserscript(req, res) {
 async function main() {
   // 业务路由（需鉴权）：每个模块导出 createRoute 表
   const modules = [
-    "./routes/auth", "./routes/settings", "./routes/cred", "./routes/games",
+    "./routes/settings", "./routes/cred", "./routes/games",
     "./routes/search", "./routes/download", "./routes/hashindex", "./routes/browse",
     "./routes/data", "./routes/merge", "./routes/auto-update",
   ];
+  const authFramework = require("./routes/auth-framework.js");
   const routes = [
     { prefix: "", handler: userscriptRoute },   // 油猴脚本（公开）
+    // 认证路由（登录/登出/状态/改密）走框架层唯一实现 route/routes-auth.js（经 auth-framework 适配）
+    { prefix: "", handler: authFramework.createAuthHandler({ sendJson, readBody, cfg, auth: GameBananaAuth }) },
   ];
   // 认证前放行的路径；未设密码时 framework 会整体放行（首次初始化阶段）
   const publicRoutes = [
@@ -105,11 +108,6 @@ async function main() {
     "/api/logout",
   ];
 
-  // 公开路由模块（登录/登出/状态）单独挂载
-  const authRoutes = require("./routes/auth");
-  if (authRoutes.public) routes.push({ prefix: "", handler: authRoutes.public });
-  const settingsRoutes = require("./routes/settings");
-  if (settingsRoutes.public) routes.push({ prefix: "", handler: settingsRoutes.public });
 
   for (const m of modules) {
     const mod = require(m);

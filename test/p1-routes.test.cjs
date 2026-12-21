@@ -19,8 +19,7 @@ function collect(file) {
 
 // 路由清单（2026-10-11 按实际注册表更新；核对过：拆分前的路由一条未丢，新增项为后续功能）
 const EXPECT = {
-  auth: { pub: ["POST /api/login", "POST /api/logout"], authed: ["POST /api/change-password"] },
-  settings: { pub: ["GET /api/status", "POST /api/status"], authed: ["GET /api/settings", "POST /api/settings", "GET /api/io"] },
+  settings: { pub: [], authed: ["GET /api/settings", "POST /api/settings", "GET /api/io"] },
   cred: { pub: [], authed: ["GET /api/GameBanana-login-status", "GET /api/cred"] },
   games: { pub: [], authed: ["GET /api/games", "POST /api/games", "GET /api/mapping", "POST /api/mapping/add-role", "GET /api/GameBanana-characters", "GET /api/GameBanana-search-games", "GET /api/GameBanana-game-info", "GET /api/GameBanana-warehouses"] },
   search: { pub: [], authed: ["GET /api/keyword-search", "GET /api/role-mods", "POST /api/search", "GET /api/search-status", "POST /api/search/stop", "GET /api/search/cache", "POST /api/search/clear", "POST /api/search/import", "POST /api/search/save", "GET /api/search/export"] },
@@ -32,7 +31,24 @@ const EXPECT = {
   "auto-update": { pub: [], authed: ["GET /api/auto-update/status", "POST /api/auto-update/config", "POST /api/auto-update/check", "POST /api/auto-update/apply", "POST /api/auto-update/restart"] }
 };
 
-loggedTest(log, "11 个路由文件注册清单与拆分前一致（共 62 条）", async () => {
+// 认证路由（登录/登出/状态/改密）自 2026-12-21 起统一走框架层 route/routes-auth.js（经 auth-framework 适配，
+//   与 iwara 同一份实现）；原先散在 routes/auth.js 与 settings.js 的重复实现已删。
+function collectAuthFramework() {
+  const core = require("../server/core/index.js");
+  const cfg = require("../server/config");
+  const { buildAuthRegistry } = require("../server/routes/auth-framework.js");
+  const registry = buildAuthRegistry({ sendJson: core.sendJson, readBody: core.readBody, cfg, auth: core.auth });
+  const keys = [];
+  for (const e of registry.routes || []) keys.push(e.method + " " + (e.pattern || e.path));
+  for (const e of registry.publicRoutes || []) {
+    const p = e.pattern || e.path;
+    if (e.method === "*") { keys.push("GET " + p); keys.push("POST " + p); }   // 通配按契约口径展开
+    else keys.push(e.method + " " + p);
+  }
+  return keys;
+}
+
+loggedTest(log, "路由注册清单与拆分前一致（共 62 条）", async () => {
   let total = 0;
   for (const [file, exp] of Object.entries(EXPECT)) {
     const got = collect(file);
@@ -40,6 +56,13 @@ loggedTest(log, "11 个路由文件注册清单与拆分前一致（共 62 条�
     assert.deepEqual(got.authed.slice().sort(), exp.authed.slice().sort(), file + " authed 路由不一致");
     total += got.pub.length + got.authed.length;
   }
+  const frameworkKeys = collectAuthFramework();
+  assert.deepEqual(
+    frameworkKeys.slice().sort(),
+    ["POST /api/login", "POST /api/logout", "GET /api/status", "POST /api/status", "POST /api/change-password"].sort(),
+    "框架层认证路由不一致"
+  );
+  total += frameworkKeys.length;
   assert.equal(total, 62);
   log.info("共 " + total + " 条路由注册（拆分前 51 条一条未丢；新增含 /api/io 与 /api/task/items|done 分页）");
 });

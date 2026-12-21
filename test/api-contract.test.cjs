@@ -206,8 +206,11 @@ childProcess.execFile = function patchedExecFile(command, args, options, callbac
   return originalExecFile.call(childProcess, command, args, options, callback);
 };
 
-const authRoutes = require(path.join(ROOT, "server", "routes", "auth.js"));
 const settingsRoutes = require(path.join(ROOT, "server", "routes", "settings.js"));
+// 认证路由（登录/登出/状态/改密）走框架层唯一实现（server/app.js 也走同一份 buildAuthRegistry）
+const core = require(path.join(ROOT, "server", "core", "index.js"));
+const cfg = require(path.join(ROOT, "server", "config"));
+const { buildAuthRegistry, createAuthHandler } = require(path.join(ROOT, "server", "routes", "auth-framework.js"));
 const credRoutes = require(path.join(ROOT, "server", "routes", "cred.js"));
 const gamesRoutes = require(path.join(ROOT, "server", "routes", "games.js"));
 const searchRoutes = require(path.join(ROOT, "server", "routes", "search.js"));
@@ -223,8 +226,9 @@ const downloader = require(path.join(ROOT, "server", "lib", "downloader.js"));
 const hashIndex = require(path.join(ROOT, "server", "lib", "hash-index.js"));
 const autoUpdate = require(path.join(ROOT, "server", "update", "index.js"));
 
-const authPublic = authRoutes.public;
-const settingsPublic = settingsRoutes.public;
+const authDeps = { sendJson: core.sendJson, readBody: core.readBody, cfg, auth: core.auth };
+const authRegistry = buildAuthRegistry(authDeps);
+const authRoutes = createAuthHandler(authDeps);   // (req,res,url)=>boolean，同 server/app.js 的挂载
 
 // 对齐 server/app.js 的鉴权初始化：会话文件落沙箱、cookie 名来自 prefix helper。
 // 门禁直调路由表、不启动 app.js，所以这里补同一份 init（否则 cookieName 是默认 token 而非生产值）。
@@ -566,15 +570,21 @@ function checkSchemaShape(schema, where, problems) {
 function collectRegisteredRoutes() {
   const routeKeys = [];
   const modules = [
-    ["auth", authRoutes], ["settings", settingsRoutes], ["cred", credRoutes], ["games", gamesRoutes],
+    ["auth-framework", authRegistry], ["settings", settingsRoutes], ["cred", credRoutes], ["games", gamesRoutes],
     ["search", searchRoutes], ["download", downloadRoutes], ["hashindex", hashRoutes], ["browse", browseRoutes],
     ["data", dataRoutes], ["merge", mergeRoutes], ["auto-update", autoUpdateRoutes],
   ];
+  const visitList = (list) => {
+    for (const entry of list || []) {
+      const p = entry.pattern !== undefined ? entry.pattern : entry.path;
+      if (entry.method === "*") { routeKeys.push(`GET ${p}`); routeKeys.push(`POST ${p}`); }  // registry 通配按契约口径展开
+      else routeKeys.push(`${entry.method} ${p}`);
+    }
+  };
   const visitTable = (table, label) => {
     if (!table || (typeof table !== "object" && typeof table !== "function")) return;
-    if (Array.isArray(table.routes)) {
-      for (const entry of table.routes) routeKeys.push(`${entry.method} ${entry.pattern}`);
-    }
+    if (Array.isArray(table.routes)) visitList(table.routes);
+    if (Array.isArray(table.publicRoutes)) visitList(table.publicRoutes);
     if (table.public) visitTable(table.public, `${label}.public`);
   };
   for (const [label, moduleExports] of modules) visitTable(moduleExports, label);
@@ -638,7 +648,7 @@ loggedTest(log, "契约自检：schema 子集合规、端点与路由表一致�
 loggedTest(log, "校验器自证：多字段/缺必填/错类型/错枚举/错 nullable 都会被判失败", () => {
   const defs = contractDefs;
   const statusSchema = contractEndpoints["GET /api/status"].responses["200"];
-  const goodBody = { ok: true, needsSetup: false, needsAuth: false };
+  const goodBody = { ok: true, needsSetup: false, needsAuth: false, authed: false, port: 8642, uptimeSec: 0, version: "0.0.0" };
   const run = (schema, value) => { const errors = []; validateSchema(schema, value, "$", errors); return errors; };
   assert.deepEqual(run(statusSchema, goodBody), [], "合法样本应通过");
 
@@ -674,8 +684,8 @@ loggedTest(log, "真实 handler 响应逐一比对契约（62 端点）并执行
   const requiredCookieName = cookieName("session");
 
   // ── A. status / settings / auth / cred ──
-  await callEndpoint("status.get", settingsPublic, "GET", "/api/status");
-  await callEndpoint("status.post", settingsPublic, "POST", "/api/status", { body: {} });
+  await callEndpoint("status.get", authRoutes, "GET", "/api/status");
+  await callEndpoint("status.post", authRoutes, "POST", "/api/status", { body: {} });
 
   await callEndpoint("settings.get", settingsRoutes, "GET", "/api/settings");
   await callEndpoint("settings.badCookie", settingsRoutes, "POST", "/api/settings", { body: { GameBananaCookie: "foo=bar" } }, 400);
@@ -692,18 +702,18 @@ loggedTest(log, "真实 handler 响应逐一比对契约（62 端点）并执行
   await callEndpoint("cred.before", credRoutes, "GET", "/api/cred");
   await callEndpoint("loginStatus.noCookie", credRoutes, "GET", apiPath("login-status"));
 
-  const loginNoPassword = await callEndpoint("login.noPassword", authPublic, "POST", "/api/login", { body: {} });
+  const loginNoPassword = await callEndpoint("login.noPassword", authRoutes, "POST", "/api/login", { body: {} });
   if (loginNoPassword) {
     assert.equal(loginNoPassword.noPassword, true);
     assert.equal(loginNoPassword.cookieName, requiredCookieName, "cookieName 应来自 prefix helper");
   }
   await callEndpoint("changePassword.first", authRoutes, "POST", "/api/change-password", { body: { password: "abcd" } });
-  await callEndpoint("status.afterPassword", settingsPublic, "GET", "/api/status");
-  await callEndpoint("login.wrong", authPublic, "POST", "/api/login", { body: { password: "bad" } }, 401);
-  const loginOk = await callEndpoint("login.ok", authPublic, "POST", "/api/login", { body: { password: "abcd" } });
+  await callEndpoint("status.afterPassword", authRoutes, "GET", "/api/status");
+  await callEndpoint("login.wrong", authRoutes, "POST", "/api/login", { body: { password: "bad" } }, 401);
+  const loginOk = await callEndpoint("login.ok", authRoutes, "POST", "/api/login", { body: { password: "abcd" } });
   if (loginOk) assert.equal(loginOk.cookieName, requiredCookieName);
   await callEndpoint("changePassword.wrongOld", authRoutes, "POST", "/api/change-password", { body: { oldPassword: "bad", password: "abcde" } }, 403);
-  await callEndpoint("logout", authPublic, "POST", "/api/logout", { body: {} });
+  await callEndpoint("logout", authRoutes, "POST", "/api/logout", { body: {} });
 
   // 配置有效的 GameBanana Cookie + UA（经真实设置接口），再验证 cred 与 login-status
   await callEndpoint("settings.cookie", settingsRoutes, "POST", "/api/settings", {

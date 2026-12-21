@@ -688,8 +688,16 @@ export type ApiGetStatusResponse = {
   ok: true;
   /** 尚未设置访问密码（true 时首次使用应先设置密码） */
   needsSetup: boolean;
-  /** **只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录；没有已登录字段 */
+  /** **只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录（登录态看 authed） */
   needsAuth: boolean;
+  /** 当前请求是否已登录（服务端按会话判定）；needsAuth 只是已设密码，别拿它当登录态 */
+  authed: boolean;
+  /** 实际监听端口（取自本次请求 socket.localPort；取不到回落配置 port） */
+  port: number;
+  /** 进程已运行秒数 */
+  uptimeSec: number;
+  /** 项目 package.json 的版本号；读不到时为空串 */
+  version: string;
 };
 
 /** POST /api/status → 200 */
@@ -697,8 +705,16 @@ export type ApiPostStatusResponse = {
   ok: true;
   /** 尚未设置访问密码（true 时首次使用应先设置密码） */
   needsSetup: boolean;
-  /** **只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录；没有已登录字段 */
+  /** **只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录（登录态看 authed） */
   needsAuth: boolean;
+  /** 当前请求是否已登录（服务端按会话判定）；needsAuth 只是已设密码，别拿它当登录态 */
+  authed: boolean;
+  /** 实际监听端口（取自本次请求 socket.localPort；取不到回落配置 port） */
+  port: number;
+  /** 进程已运行秒数 */
+  uptimeSec: number;
+  /** 项目 package.json 的版本号；读不到时为空串 */
+  version: string;
 };
 
 /** GET /api/GameBanana-login-status → 200 */

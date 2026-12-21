@@ -1972,7 +1972,7 @@
       "method": "GET",
       "path": "/api/status",
       "auth": "public",
-      "description": "公开状态：是否需要首次设密码。**needsAuth 只是『已设密码』**，不是已登录态（本端点不校验会话）。",
+      "description": "公开状态：是否需要首次设密码 + 当前会话是否已登录。**needsAuth 只是『已设密码』**；登录态看 authed（服务端按 session 判定）。",
       "responses": {
         "200": {
           "type": "object",
@@ -1989,13 +1989,33 @@
             },
             "needsAuth": {
               "type": "boolean",
-              "description": "**只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录；没有已登录字段"
+              "description": "**只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录（登录态看 authed）"
+            },
+            "authed": {
+              "type": "boolean",
+              "description": "当前请求是否已登录（服务端按会话判定）；needsAuth 只是已设密码，别拿它当登录态"
+            },
+            "port": {
+              "type": "number",
+              "description": "实际监听端口（取自本次请求 socket.localPort；取不到回落配置 port）"
+            },
+            "uptimeSec": {
+              "type": "number",
+              "description": "进程已运行秒数"
+            },
+            "version": {
+              "type": "string",
+              "description": "项目 package.json 的版本号；读不到时为空串"
             }
           },
           "required": [
             "ok",
             "needsSetup",
-            "needsAuth"
+            "needsAuth",
+            "authed",
+            "port",
+            "uptimeSec",
+            "version"
           ]
         }
       }
@@ -2004,7 +2024,7 @@
       "method": "POST",
       "path": "/api/status",
       "auth": "public",
-      "description": "同 GET /api/status（框架按 method 精确匹配，故同一逻辑另注册 POST）。",
+      "description": "同 GET /api/status（框架 routePublic(\"*\") 注册，任意方法返回同一状态）。",
       "responses": {
         "200": {
           "type": "object",
@@ -2021,13 +2041,33 @@
             },
             "needsAuth": {
               "type": "boolean",
-              "description": "**只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录；没有已登录字段"
+              "description": "**只表示已设置访问密码**（!!passwordHash），不等于当前请求已登录（登录态看 authed）"
+            },
+            "authed": {
+              "type": "boolean",
+              "description": "当前请求是否已登录（服务端按会话判定）；needsAuth 只是已设密码，别拿它当登录态"
+            },
+            "port": {
+              "type": "number",
+              "description": "实际监听端口（取自本次请求 socket.localPort；取不到回落配置 port）"
+            },
+            "uptimeSec": {
+              "type": "number",
+              "description": "进程已运行秒数"
+            },
+            "version": {
+              "type": "string",
+              "description": "项目 package.json 的版本号；读不到时为空串"
             }
           },
           "required": [
             "ok",
             "needsSetup",
-            "needsAuth"
+            "needsAuth",
+            "authed",
+            "port",
+            "uptimeSec",
+            "version"
           ]
         }
       }
