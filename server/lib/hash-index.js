@@ -506,7 +506,7 @@ async function walkDir(dir, gameRoot, g, counter) {
           }
         }
         rewriteHtmlRelPath(dir, gameRoot);
-        const GameBananaMeta = buildGbMeta(obj);
+        const GameBananaMeta = buildGameBananaMeta(obj);
         indexModFiles(obj, dir, g, GameBananaMeta);
         indexMd5DiskImages(dir, g, GameBananaMeta);
         organizeExternalFiles(dir, gameRoot, GameBananaMeta);
@@ -533,7 +533,7 @@ function rewriteHtmlRelPath(dir, gameRoot) {
 }
 
 // 由 HTML 索引块对象构建 GameBanana 元信息
-function buildGbMeta(obj) {
+function buildGameBananaMeta(obj) {
   return {
     modId: obj.modId || (obj.url || "").replace(/^.*mods\/(\d+).*$/, "$1") || "",
     modName: obj.name || "",

@@ -82,11 +82,13 @@ loggedTest(log, "反模式检查：历史修复点语料——修复前必须扫
       // 成对语料：调用方与被调方一起换成历史版本，避免造出从未存在过的混合态
       const files = [c.file].concat(c.extra || []);
       // 修复前：写到沙箱 → 应命中
-      for (const f of files) fs.writeFileSync(path.join(sandbox, f), showFile(c.sha + "^", f));
+      // 语料里的历史路径可能已不存在（文件迁移/改名）——先建目录再写
+      const writeSb = (f, text) => { const fp = path.join(sandbox, f); fs.mkdirSync(path.dirname(fp), { recursive: true }); fs.writeFileSync(fp, text); };
+      for (const f of files) writeSb(f, showFile(c.sha + "^", f));
       const before = runChecker(sandbox);
       const beforeHit = hits(before, c.rule, c.file, c.tier);
       // 修复后：写到沙箱 → 不应再命中
-      for (const f of files) fs.writeFileSync(path.join(sandbox, f), showFile(c.sha, f));
+      for (const f of files) writeSb(f, showFile(c.sha, f));
       const after = runChecker(sandbox);
       const afterHit = hits(after, c.rule, c.file, c.tier);
       results.push({ c, beforeN: beforeHit.length, afterN: afterHit.length });

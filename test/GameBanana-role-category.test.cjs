@@ -72,7 +72,7 @@ loggedTest(log, "接线：角色搜索走 /api/role-mods（分类抓取），不
   const search = fs.readFileSync(path.join(ROOT, "server", "routes", "search.js"), "utf8");
   assert.ok(/"GET \/api\/role-mods": roleMods\(api\)/.test(search), "search.js 应注册 /api/role-mods");
   assert.ok(search.includes("fetchModsByCategory"), "roleMods 应走按分类抓取");
-  const ui = fs.readFileSync(path.join(ROOT, "server", "public", "app.js"), "utf8");
+  const ui = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
   const pick = ui.match(/async function pickRole\(name\)[\s\S]{0,600}/);
   assert.ok(pick, "app.js 应有 pickRole");
   assert.ok(pick[0].includes("/api/role-mods"), "pickRole 应调用 /api/role-mods");
@@ -82,7 +82,7 @@ loggedTest(log, "接线：角色搜索走 /api/role-mods（分类抓取），不
 loggedTest(log, "接线：关键词搜索功能保留（端点 + 前端入口仍在）", () => {
   const search = fs.readFileSync(path.join(ROOT, "server", "routes", "search.js"), "utf8");
   assert.ok(/"GET \/api\/keyword-search": keywordSearch\(api\)/.test(search), "/api/keyword-search 应保留（浏览器扩展也用）");
-  const ui = fs.readFileSync(path.join(ROOT, "server", "public", "app.js"), "utf8");
+  const ui = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
   assert.ok(ui.includes('$("#kwSearchBtn").addEventListener("click", keywordSearch)'), "关键词搜索按钮监听应保留");
   assert.ok(ui.includes("async function keywordSearch()"), "keywordSearch 函数应保留");
 });
@@ -91,16 +91,16 @@ loggedTest(log, "接线：设置页「搜索游戏」→ /api/GameBanana-search-
   const routes = fs.readFileSync(path.join(ROOT, "server", "routes", "games.js"), "utf8");
   assert.ok(routes.includes('apiPath("search-games")'), "games.js 应注册 apiPath(\"search-games\") 路由");
   assert.ok(routes.includes("GameBananaApi.searchGames"), "应调用 GameBananaApi.searchGames");
-  const html = fs.readFileSync(path.join(ROOT, "server", "public", "fragments", "tab-panel", "panel-settings.html"), "utf8");
+  const html = fs.readFileSync(path.join(ROOT, "web", "index.html"), "utf8");
   assert.ok(html.includes('id="searchGameBtn"'), "设置页应有搜索游戏按钮");
   assert.ok(html.includes('id="searchGameCandidates"'), "设置页应有候选列表容器");
-  const ui = fs.readFileSync(path.join(ROOT, "server", "public", "app.js"), "utf8");
+  const ui = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
   assert.ok(ui.includes('$("#searchGameBtn").addEventListener("click"'), "应有搜索游戏按钮监听");
   assert.ok(ui.includes("cand-item"), "候选应可点选填入 addGameId");
 });
 
 loggedTest(log, "接线：角色列表接口返回对象数组（前端两处已按对象归一化取名）", () => {
-  const ui = fs.readFileSync(path.join(ROOT, "server", "public", "app.js"), "utf8");
+  const ui = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
   const hits = ui.match(/typeof c === "string" \? c : c\.name/g) || [];
   assert.ok(hits.length >= 2, "关键词页与设置页两处角色列表都应归一化（当前 " + hits.length + " 处）");
 });

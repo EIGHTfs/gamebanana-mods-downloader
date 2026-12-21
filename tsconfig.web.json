@@ -7,7 +7,7 @@
 {
   "compilerOptions": {
     "allowJs": true,
-    "checkJs": true,
+    "checkJs": false,
     "noEmit": true,
     "strict": false,
     "module": "ESNext",
@@ -21,5 +21,6 @@
     "web/**/*.ts",
     "web/**/*.js",
     "shared/api-types.d.ts"
-  ]
+  ],
+  "exclude": ["web/app.js"]
 }

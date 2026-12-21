@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>GameBanana Mod Downloader</title>
+<link rel="stylesheet" href="styles/themes/day.css">
+<link rel="stylesheet" href="styles/themes/night.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/topbar.css">
+<link rel="stylesheet" href="styles/topbar-badge.css">
+<link rel="stylesheet" href="styles/login-detect.css">
+<link rel="stylesheet" href="styles/components.css">
+<link rel="stylesheet" href="styles/result-list.css">
+<link rel="stylesheet" href="styles/progress.css">
+<link rel="stylesheet" href="styles/task-list.css">
+<link rel="stylesheet" href="styles/auth.css">
+<link rel="stylesheet" href="styles/modal.css">
+<link rel="stylesheet" href="styles/row-thumb.css">
+<link rel="stylesheet" href="styles/mobile.css">
+<link rel="stylesheet" href="styles/combo.css">
+<link rel="stylesheet" href="styles/toast.css">
+<link rel="stylesheet" href="styles/diff.css">
+<link rel="stylesheet" href="styles/hud.css">
+<link rel="stylesheet" href="styles/mod-group.css">
+<link rel="stylesheet" href="styles/grid-map.css">
+<script src="theme-init.js"></script>
+</head>
+<body>
+<header>
+<div class="brand-block">
+  <img src="logo.png" alt="GameBanana Mod Downloader" class="brand-logo">
+  <h1 class="brand-title">GameBanana<br>Mod<br>Downloader</h1>
+</div>
+  <div class="right">
+<span id="UserBadge" class="sub header-stack">
+  <span id="UserName"></span>
+  <span id="UserRemain"></span>
+</span>
+<span id="serverTime" class="sub header-stack">
+      <span id="serverDate"></span>
+      <span id="serverClock"></span>
+    </span>
+<a class="btn ghost hbtn" href="/gamebanana-cookie-userscript.user.js" id="btn-userscript" title="安装/更新油猴脚本：点击页面右下角 🍌 复制完整 Cookie（含 HttpOnly）并一键发送到服务器" style="text-decoration:none"><span class="hbtn-icon">📥</span><span class="hbtn-txt">油猴脚本</span></a>
+<!-- 2026-10-12：按《模板化标准手册》第 1 章 §2.② 去掉手写 ?v= —— serve 端已 Cache-Control: no-store
+     （浏览器永不缓存，每次点都拉最新），且手写版本号必然漂移（此处曾写 4.4.1 而元数据已 4.5.0）。 -->
+    <button class="ghost" id="themeBtn" type="button" title="切换白天/夜间模式">🌙 夜间</button>
+    <button class="ghost" id="logoutBtn" type="button">退出登录</button>
+  </div>
+</header>
+
+<!-- 2026-08-26：未设置密码 → 只警告、可直接使用 -->
+<div id="noPwdWarn" style="display:none;background:#fff3cd;color:#664d03;padding:8px 16px;text-align:center;font-size:13px">
+  ⚠️ 尚未设置访问密码 —— 当前局域网内任何人可访问本服务（设置页可修改密码）。
+</div>
+
+<div class="container">
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-tab="download">⬇ 下载</div>
+    <div class="tab" data-tab="progress">📊 下载进度</div>
+    <div class="tab" data-tab="search">🔍 搜索</div>
+    <div class="tab" data-tab="settings">⚙ 设置</div>
+  </div>
+
+  <!-- ============ 下载 ============ -->
+  <div class="tab-panel active" id="panel-download">
+    <div class="card">
+      <h2>下载 Mod</h2>
+      <p class="hint">每行一个 Mod 链接或纯数字 id</p>
+      <textarea id="batchInput" rows="8" placeholder="每行一个 Mod 链接或纯数字 id" style="width:100%"></textarea>
+      <!-- 2026-09-03：「浏览器插件以前可以选择下载内容比如图片，压缩包，这两项我想给现在的server版本加回去」
+           下载页勾选、写入 config.json 全局记住；gif 跟图片；HTML 始终生成不设开关。默认两项都开。 -->
+      <div class="row mt">
+        <label><input type="checkbox" id="dlToggleFiles" checked> 压缩包（Mod 文件）</label>
+        <label><input type="checkbox" id="dlToggleImages" checked> 预览图（含 gif）</label>
+      </div>
+      <p class="hint">description.html 始终生成。关掉的一类本次不下；已有文件仍会查重归位。勾选会记住。</p>
+      <div class="row mt">
+        <button class="primary" id="batchBtn" type="button">开始下载</button>
+        <button class="ghost" id="clearBtn" type="button">清空</button>
+      </div>
+      <div class="status" id="batchStatus"></div>
+    </div>
+    <div class="card">
+      <h2>下载流程说明</h2>
+      <p class="hint">① 根据香蕉网网页生成 HTML（作者/游戏/分类/文件 md5/图片名/gif），并计算下载路径（映射：Characters→角色、Weapons→武器、Skins→空；角色目录「英文 – 中文」；Characters/Skins → 角色/.角色）<br>
+      ② 在整个游戏根目录搜索压缩包名/图片名，存在于其他文件夹则 mv 到计算出的完整下载路径，HTML 存入<br>
+      ③ 整理：清理 .GameBanana.part（仅 part 存在则断点续传），图片重命名为 hash 值，重复图片进根目录垃圾桶<br>
+      ④ 正式下载缺失文件（不改原始文件名，非法字符用空格替换）</p>
+    </div>
+  </div>
+
+  <!-- ============ 下载进度 ============ -->
+  <div class="tab-panel" id="panel-progress">
+    <div class="card">
+      <h2>下载进度</h2>
+      <div class="row">
+        <span id="taskState" style="font-weight:600">无任务</span>
+        <button id="pauseBtn" type="button" disabled>暂停</button>
+        <button id="resumeBtn" type="button" disabled>继续</button>
+        <button id="stopBtn" type="button" disabled class="danger">终止</button>
+        <button id="retryBtn" type="button" disabled class="ghost">重试失败</button>
+        <button id="clearFailBtn" type="button" class="ghost" title="一键移除当前下载失败的列表（一次性，不影响之后新出现的失败）">清除失败</button>
+        <!-- 2026-09-02（#16-B）：下载任务 json 导入/导出（存档备份 / 换端迁移） -->
+        <button id="taskExportBtn" type="button" class="ghost" title="导出当前下载任务为 json（含已排队的链接）">导出任务 json</button>
+        <button id="taskImportBtn" type="button" class="ghost" title="从任务 json 导入链接加入下载队列">导入任务 json</button>
+        <input type="file" id="taskImportFile" accept=".json,application/json" style="display:none">
+      </div>
+      <div class="status" id="taskJsonStatus"></div>
+      <div class="progress-wrap mt">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      </div>
+      <div id="taskMeta"></div>
+      <div id="activeList" style="margin-top:6px"></div>
+      <div class="row mt">
+        <label>并发数 <input type="number" id="concurrencyInput" min="1" max="32" value="4" style="width:70px"></label>
+        <button class="ghost" id="concurrencyBtn" type="button">应用</button>
+        
+        <div class="status" id="concurrencyStatus"></div>
+      </div>
+      <div class="row mt">
+        <label title="开启后下载任务不实际下载文件，只做垃圾桶找回/归位/生成 HTML，需下载的项直接跳过">
+          <input type="checkbox" id="restoreModeToggle"> 找回模式（不下载，仅找回/归位）
+        </label>
+        <span class="hint" id="restoreModeHint"></span>
+      </div>
+      <div id="taskList" class="mt"></div>
+    </div>
+  </div>
+
+  <!-- ============ 搜索 ============ -->
+  <div class="tab-panel" id="panel-search">
+
+    <!-- 2026-08-31：关键词搜索 Mod 和 按时间搜索 Mod 合并为一个卡片，共用 游戏选择/普通 NSFW 筛选 -->
+    <!-- 2026-10-08：拆成**三种独立搜索通道**——按关键词 / 按角色（走角色分类抓取）/ 按时间，各自有独立按钮 -->
+    <div class="card">
+      <h2>搜索 Mod</h2>
+      <p class="hint">三种独立搜索通道：<b>① 按关键词</b>（中文/角色名/别号，自动归一到英文）、<b>② 按角色</b>（直接抓该角色的香蕉网分类，全量不漏）、<b>③ 按时间</b>（新增/修改/更新任一命中）；共用下方游戏与分级筛选</p>
+      <div class="row">
+        <label>游戏
+          <select id="searchGameSelect">
+            <option value="">— 请选择游戏 —</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="filterNormal" checked> 普通</label>
+        <label><input type="checkbox" id="filterNsfw" checked> NSFW</label>
+      </div>
+      <div class="row mt">
+        <label>① 按关键词 <input type="text" id="kwInput" placeholder="输入关键词" style="width:240px"></label>
+        <button class="primary" id="kwSearchBtn" type="button">关键词搜索</button>
+      </div>
+      <div class="row mt">
+        <div style="position:relative">
+          <label>② 按角色 <input type="text" id="kwRoleInput" placeholder="输入过滤" style="width:150px" disabled autocomplete="off" title="从香蕉网获取该游戏角色列表；选中后按该角色的香蕉网分类抓取全部 mod"></label>
+          <div class="combo-list" id="kwRoleCombo" style="display:none"></div>
+        </div>
+        <button class="primary" id="roleSearchBtn" type="button">按角色抓取</button>
+      </div>
+      <div class="row mt">
+        <label>③ 按时间 <input type="date" id="searchStart"></label>
+        <button class="ghost" id="earliestBtn" type="button" title="设为最早（2000-01-01，从第一个 mod 开始搜）">最早</button>
+        <label>— <input type="date" id="searchEnd"></label>
+        <button class="primary" id="searchBtn" type="button">按时间查询</button>
+        <button class="ghost" id="stopSearchBtn" type="button" style="display:none">停止搜索</button>
+      </div>
+      <div class="status" id="kwStatus"></div>
+      <div class="status" id="searchStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>搜索结果 <span id="resultCount" class="sub"></span></h2>
+      <div class="row" style="margin-bottom:8px">
+        <button class="primary" id="selectAllBtn" type="button" title="只勾选符合上方「普通/NSFW 筛选」的结果">全选</button>
+        <button class="ghost" id="selectNoneBtn" type="button">全不选</button>
+        <button class="success" id="downloadSelectedBtn" type="button">下载勾选项</button>
+        <button class="ghost" id="saveSearchBtn" type="button" title="把当前搜索结果覆盖写入 search_cache.json">保存</button>
+        <button class="ghost" id="clearSearchBtn" type="button">清空列表</button>
+        <button class="ghost" id="exportSearchBtn" type="button" title="导出当前搜索记录为 JSON 文件（备份/迁移用）">导出记录</button>
+        <button class="ghost" id="importSearchBtn" type="button" title="上传 JSON 文件导入搜索记录（按 modId 合并，导入覆盖原有）">导入记录</button>
+        <input type="file" id="importSearchFile" accept=".json,application/json" style="display:none">
+      </div>
+      <div class="result-list" id="searchResultList"><div class="empty">尚未搜索</div></div>
+    </div>
+  </div>
+
+  <!-- ============ 设置 ============ -->
+  <div class="tab-panel" id="panel-settings">
+    <div class="card">
+      <h2>游戏下载路径（gamebanana.com.json）</h2>
+      <p class="hint">网页设置读取 gamebanana.com.json：游戏名 + 香蕉网 id + 下载目录路径根目录；下载时自动找到游戏对应映射文件（mapping/&lt;游戏名&gt;.json）计算下载路径。📂 按钮 = 读取本地选择目录</p>
+      <div id="rootMapRows"></div>
+      <div class="row mt">
+        <button class="primary" id="saveGamesBtn" type="button">保存下载路径</button>
+        <span class="status" id="gamesStatus"></span>
+      </div>
+
+      <!-- 2026-08-26：输入香蕉网 id 添加游戏，游戏名自动获取 -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">➕ 添加游戏（输入香蕉网 id，游戏名自动获取）</h3>
+      <!-- 2026-10-08：按游戏名搜香蕉网游戏 → 返回 id 候选 → 点选填入下面的 id 框（不用再去网页查 id） -->
+      <div class="row">
+        <label>搜游戏 <input type="text" id="searchGameKw" placeholder="输入游戏名，如 Genshin / 原神" style="width:220px"></label>
+        <button class="ghost" id="searchGameBtn" type="button">搜索游戏</button>
+        <span class="status" id="searchGameStatus"></span>
+      </div>
+      <div id="searchGameCandidates" style="display:none;margin:6px 0 2px"></div>
+      <div class="row">
+        <label>香蕉网游戏 id <input type="number" id="addGameId" placeholder="8552（原神）" style="width:110px"></label>
+        <button class="primary" id="fetchGameBtn" type="button">获取游戏名</button>
+        <span class="status" id="addGameStatus"></span>
+      </div>
+      <div class="row mt" id="addGamePreview" style="display:none">
+        <span id="addGameName" style="font-weight:600"></span>
+        <button class="success" id="addGameConfirmBtn" type="button">添加到游戏列表</button>
+      </div>
+    </div>
+
+    <!-- 2026-09-02（#17）：默认下载位置 +（#16-A）未完成任务扫描 -->
+    <div class="card">
+      <h2>默认下载位置</h2>
+      <p class="hint">未在下方配置下载路径的游戏，下载时自动落到<b>该根目录/游戏名</b>文件夹（下载时自动创建游戏名目录）。留空则不启用默认位置（未配置的游戏下载会报错提示）。</p>
+      <div class="row">
+        <input type="text" id="defaultDownloadPath" placeholder="/volume1/downloads/…" style="flex:1;min-width:200px">
+      </div>
+      <div class="row mt">
+        <button class="primary" id="saveDefaultPathBtn" type="button">保存默认下载位置</button>
+        <span class="status" id="defaultPathStatus"></span>
+      </div>
+    </div>
+
+    <!-- 2026-08-26：文件夹合并放进设置里面（2026-08-31：调整为卡片第一个小功能标题） -->
+    <div class="card">
+
+      <!-- 2026-08-31：文件夹合并 = 卡片第一个功能（h3 小标题），🔄 重新获取角色 之后换行分隔 -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">🔀 文件夹合并（按映射重命名角色目录）</h3>
+      <p class="hint" style="margin:4px 0 8px">根据映射将文件夹重命名为「英文 – 中文」；同角色已有规范目录时内容并入，空目录进根目录 .trash（可恢复）</p>
+      <div class="row">
+        <label>游戏
+          <select id="mmGameSelect">
+            <option value="">— 请选择游戏 —</option>
+          </select>
+        </label>
+        <button id="mmMergeBtn" type="button">预览合并计划</button>
+        <button id="mmMergeGoBtn" type="button">确认执行</button>
+        <span class="status" id="mmMergeStatus"></span>
+      </div>
+      <div id="mmMergePlan"></div>
+
+      <!-- 2026-08-31：清空空文件夹（空壳/仅含 HTML 也算，选游戏，带被清目录预览） -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">🧹 清空空文件夹（空壳 / 仅含 HTML）</h3>
+      <div class="row">
+        <label>游戏
+          <select id="mmEmptyGame">
+            <option value="">— 请选择游戏 —</option>
+          </select>
+        </label>
+        <button id="mmEmptyBtn" type="button">预览待清空</button>
+        <button id="mmEmptyGoBtn" type="button">确认清空</button>
+        <span class="status" id="mmEmptyStatus"></span>
+      </div>
+      <div id="mmEmptyPlan"></div>
+
+      <!-- 2026-08-26：手动添加映射（选游戏/选仓库/填英文名+中文名 → 写入 mapping JSON） -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">➕ 手动添加角色映射</h3>
+      <div class="row">
+        <label>游戏
+          <select id="mmAddGame"><option value="">— 请选择游戏 —</option></select>
+        </label>
+        <label>仓库目录
+          <select id="mmAddWarehouse" disabled><option value="">— 请先选择游戏 —</option></select>
+        </label>
+        <div style="position:relative">
+          <label>英文名 <input type="text" id="mmAddEn" placeholder="输入过滤" style="width:170px" disabled autocomplete="off"></label>
+          <div class="combo-list" id="mmComboList" style="display:none"></div>
+        </div>
+        <label>中文名 <input type="text" id="mmAddZh" placeholder="奥黛塔" style="width:110px" disabled></label>
+        <button class="primary" id="mmAddBtn" type="button">添加映射</button>
+        <button class="ghost" id="mmRefreshChars" type="button" title="从香蕉网重新获取角色列表并保存到 json/role-cache.json（搜索页选角色也用它）">🔄 重新获取角色</button>
+        <span class="status" id="mmAddStatus"></span>
+      </div>
+    </div>
+
+    <!-- 登录凭证：半通用卡，系级 panel-settings/ 提供（textarea 组合文本实现，兼容 sess+rmc 单行粘贴） -->
+<div class="card">
+      <h2>登录凭证</h2>
+      <p class="hint">粘贴油猴脚本复制的组合文本（<code>Cookie=</code> / <code>Token=</code> / <code>AccessToken=</code>），或只填 Cookie。留空保存 = 不改已存凭证。</p>
+      <div class="row">
+        <label style="flex:1">Cookie / 凭证文本
+          <textarea id="cookieInput" rows="4" placeholder="粘贴新凭证后点保存；留空表示不改已保存的值" style="width:100%"></textarea>
+        </label>
+      </div>
+      <div class="row mt">
+        <button class="primary" id="saveCookieBtn" type="button">💾 保存凭证</button>
+        <span class="status" id="cookieStatus"></span>
+      </div>
+      <div class="row mt">
+        <button id="loginCheckBtn" type="button">检测登录状态</button>
+      </div>
+      <pre id="loginStatus" class="login-detect"></pre>
+    </div>
+
+    <div class="card">
+      <h2>HTML 反查</h2>
+      <p class="hint">输入文件 hash（md5）<b>或图片原始短名</b>（GameBanana 原名），反查它属于哪个 mod。三索引：GameBanana 信息表（hash → 线上 mod 信息）+ 本地表（hash → 实际下载位置）+ HTML 表（GameBanana 原名短名 → mod，扫描全部 description.html）。</p>
+      <div class="row">
+        <input type="text" id="hashInput" placeholder="hash 或图片短名" style="width:340px">
+        <button id="hashQueryBtn" type="button">查询</button>
+        <!-- 2026-09-02：重建索引支持选游戏（索引按游戏分文件存 json/index/<游戏名>.json） -->
+        <select id="hashRebuildGame" title="选择要重建索引的游戏（默认全部）" style="max-width:230px">
+          <option value="">全部游戏</option>
+        </select>
+        <button id="hashRebuildBtn" type="button" class="ghost" title="下载了新 mod 后重建索引（启动时也会自动建）；选某游戏则只重建该游戏索引">重建索引</button>
+      </div>
+      <!-- 2026-09-02（#16）：未完成任务扫描并入重建索引——重建时顺带扫描，
+           找出含 .part 残留 / html 记录文件本地缺失的未下载完 mod，整理成任务 json -->
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="hashRebuildScan" checked>
+          <span>重建时顺带扫描未完成任务（.part 残留 / 文件缺失 → 任务 json）</span>
+        </label>
+        <span class="status" id="scanIncompleteStatus"></span>
+      </div>
+      <!-- 2026-10-12：重建索引新增两个可选动作（**都默认不勾**）——
+           ① 重写 HTML：把「描述区 GameBanana 图片外链本地化」等生成侧修复应用到**存量** HTML
+              （实测 ≈6.5ms/目录，16k 目录 ≈1 分 45 秒，轻活；与重建索引同一遍遍历完成，不二次走盘）
+           ② 补算 md5：⚠️ 重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
+              曾把 /api/task 拖到无响应）⇒ 只在空闲、确实需要时勾 -->
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="hashRebuildHtml">
+          <span>重建时顺带重写 HTML（描述区图片外链本地化；≈6.5ms/目录）</span>
+        </label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="hashRebuildMd5">
+          <span>重建时补算图片内容 md5（⚠️ 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）</span>
+        </label>
+        <span class="status" id="hashRebuildStatus"></span>
+      </div>
+      <!-- 2026-10-12：进度列表的移除方式 —— 默认「整组完成才一起移除」：
+           该 mod 还有文件在下载时，已下完的预览图仍留在列表里可见；整组完成后才一起消失。 -->
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <span>进度列表移除方式</span>
+          <select id="taskListRemoval" title="下载列表里已完成的项什么时候消失" style="max-width:320px">
+            <option value="group">整组完成才一起移除（预览图下完后仍可见）</option>
+            <option value="file">每个文件完成即移除</option>
+          </select>
+        </label>
+      </div>
+      <!-- 2026-09-02：导出按钮固定放这儿，扫描出 json 数据后才可点击（无数据禁用） -->
+      <div class="row" style="margin-top:6px">
+        <button id="scanIncompleteDlBtn" type="button" class="ghost" disabled title="扫描出未完成任务后可一键加入下载队列">一键加入下载队列</button>
+        <button id="scanIncompleteExportBtn" type="button" class="ghost" disabled title="扫描出任务 json 后可导出保存/换端迁移">导出任务 json</button>
+      </div>
+      <div id="scanIncompleteResult" style="margin-top:8px"></div>
+      <div class="status" id="hashStatus"></div>
+      <div id="hashResult"></div>
+      <hr style="border:none;border-top:1px dashed var(--border);margin:12px 0">
+      <div class="row">
+        <input type="text" id="hashSearchInput" placeholder="按 mod 名 / 作者搜索" style="width:340px">
+        <button id="hashSearchBtn" type="button">搜索</button>
+      </div>
+      <div class="status" id="hashSearchStatus"></div>
+      <div id="hashSearchResult"></div>
+    </div>
+
+<auto-update-settings base-path="/api/auto-update"></auto-update-settings>
+
+    <!-- 修改密码 / 数据备份：纯通用卡，系级 panel-settings/ 提供（与 auto-update-card 同模式） -->
+<div class="card">
+      <h2>修改密码</h2>
+      <p class="hint">已设过密码时需先填旧密码；首次设置可留空。</p>
+      <div class="row">
+        <input type="password" id="oldPwd" placeholder="旧密码（已设密码时必填）" style="flex:1">
+      </div>
+      <div class="row mt">
+        <input type="password" id="newPwd" placeholder="新密码（至少 4 位）" style="flex:1">
+        <button class="primary" id="changePwdBtn" type="button">修改</button>
+      </div>
+      <div class="status" id="pwdStatus"></div>
+    </div>
+<div class="card">
+      <h2>📦 数据备份 / 恢复</h2>
+      <p class="hint">导出为 zip：包含全部用户数据（配置、搜索记录、下载任务、索引/映射等，按 <code>userdata-manifest.json</code> 清单）。换机/重装后导入即可恢复。</p>
+      <div class="row">
+        <button class="primary" id="exportDataBtn" type="button">⬇ 导出用户数据</button>
+        <button class="ghost" id="importDataBtn" type="button">⬆ 导入用户数据</button>
+        <input type="file" id="importDataFile" accept=".zip" style="display:none">
+      </div>
+      <div class="status" id="dataStatus"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 2026-09-01：保存设置改悬浮按钮（右下角，仅设置页显示） -->
+<div id="speedHud" class="speed-hud" hidden>⬇ 0 KB/s</div>
+
+<script src="path-picker.js"></script>
+<script src="search-date-range.js"></script>
+<script src="auto-update-settings.js"></script>
+<script src="app.js"></script>
+<!-- 版本参数已自动化：fragment-assembler 装配时按脚本内容 hash 自动加 ?v=（见
+     fragment-assembler.js versionizeScripts），这里不用手写。 -->
+<!-- 目录选择弹窗（设置页「读取本地选择」下载路径） -->
+<div class="modal-mask" id="browseMask" style="display:none">
+  <div class="modal">
+    <div class="modal-head">
+      <b>选择下载目录</b>
+      <button class="ghost" id="browseClose" type="button">✕</button>
+    </div>
+    <div class="browse-path" id="browsePath"></div>
+    <div class="browse-list" id="browseList"></div>
+    <div class="row mt">
+      <button class="primary" id="browseSelect" type="button">选择此目录</button>
+      <span class="hint" id="browseHint"></span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

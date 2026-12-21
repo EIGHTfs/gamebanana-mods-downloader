@@ -9,11 +9,11 @@ const cfg = require("../config");
 // 2026-10-11：IO 监测（真实读写速率 + 按来源归因），见 lib/io-monitor.js
 const ioMonitor = require("../lib/io-monitor");
 
-// 脱敏：不回传密码哈希/盐与 GameBananaCookie 明文，用 hasGbCookie 表示是否已配置
+// 脱敏：不回传密码哈希/盐与 GameBananaCookie 明文，用 hasGameBananaCookie 表示是否已配置
 function publicSettings(c) {
   const { passwordHash, passwordSalt, GameBananaCookie, ...safe } = c;
   return Object.assign({}, safe, {
-    hasGbCookie: !!(GameBananaCookie && String(GameBananaCookie).trim())
+    hasGameBananaCookie: !!(GameBananaCookie && String(GameBananaCookie).trim())
   });
 }
 

@@ -7,3 +7,6 @@
 crx/extension/popup.js
 scripts/gamebanana-cookie-userscript.user.js
 scripts/GameBanana-login-diag.user.js
+
+# web/app.js — 前端构建产物（scripts/build-web.mjs 用 esbuild 从 web/src/ 打包生成的 IIFE，非手写）；手工改源码而非产物，审计按单函数 800+ 行误判
+web/app.js

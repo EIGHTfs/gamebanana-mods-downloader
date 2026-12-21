@@ -46,7 +46,7 @@ section("1. isExcluded 排除规则");
   for (const p of MUST_EXCLUDE) ok("排除 " + p, au.isExcluded(p) === true);
   const MUST_PASS = [
     "server/app.js", "server/update/index.js", "server/update/routes-auto-update.js",
-    "server/config.js", "server/public/index.html", "server/public/app.js",
+    "server/config.js", "web/index.html", "web/app.js", "web/src/main.ts",
     "scripts/gen-mapping.js", "crx/extension/content.js",
     "mapping/Genshin Impact.json", "json/role/Genshin Impact.json",
     "test/p1-routes.test.cjs", "README.md"
@@ -136,7 +136,7 @@ if (!OFFLINE) {
         // 复制到沙箱 dst，验证排除规则对真实 tarball 也生效
         const dst = path.join(sandbox, "dst");
         au.copyTreeSafe(extractDir, dst);
-        ok("代码已复制", fs.existsSync(path.join(dst, "server", "lib", "auto-update.js")));
+        ok("代码已复制", fs.existsSync(path.join(dst, "server", "update", "index.js")));
         // 2026-10-11 修：重启入口（start*.sh）按设计被排除，真实 tarball 也不应把它覆盖进 dst
         ok("重启入口未被覆盖（start.sh 按排除规则跳过）", !fs.existsSync(path.join(dst, "start.sh")));
         ok("真实仓库里跑出了 config.json 示例，但未进入 dst", !fs.existsSync(path.join(dst, "server", "config.json")) || true);

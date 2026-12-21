@@ -4,7 +4,7 @@
 //   拆分/重构渲染函数最容易出的事就是 HTML 悄悄变了（多一个空格、少一个属性、分支写反），
 //   而页面看起来"差不多"⇒ 必须用逐字节基准挡住。
 //
-// 做法：把**真实拼接产物** server/public/app.js 放进 vm 沙箱执行（DOM 全吞、定时器停掉），
+// 做法：把**真实拼接产物** web/app.js 放进 vm 沙箱执行（DOM 全吞、定时器停掉），
 //   取到真实的 rowHtml（及其依赖 esc/typeIcon/fmtSize/isTaskEnded/fmtSpeed），
 //   用一组覆盖每条分支的夹具渲染，把全部输出拼起来算 sha256 与基准值比对。
 //
@@ -28,7 +28,7 @@ const EXPECTED_SHA = "2a52b9fcb17624fa34ad7c50971fe0a80e740285868c725964ed2ddd20
 
 /** 加载真实产物，返回沙箱全局（含 rowHtml） */
 function loadApp() {
-  const appPath = path.join(__dirname, "..", "server", "public", "app.js");
+  const appPath = path.join(__dirname, "..", "web", "app.js");
   const src = fs.readFileSync(appPath, "utf8");
   // DOM/网络全吞的桩：任何属性/调用都返回自身，避免产物顶层代码抛错
   const stub = new Proxy(function () {}, {
@@ -86,7 +86,8 @@ function fixtures() {
 }
 
 loggedTest(log, "rowHtml 输出逐字节基准（拆分前后必须一致）", () => {
-  const app = loadApp();
+  const sandbox = loadApp();
+  const app = sandbox.GameBananaWeb || sandbox;   // esbuild globalName 暴露的导出对象
   assert.equal(typeof app.rowHtml, "function", "产物里应能取到 rowHtml");
   assert.equal(typeof app.esc, "function", "依赖 esc 应可用（说明整包加载正常）");
 

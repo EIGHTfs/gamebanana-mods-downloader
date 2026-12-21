@@ -24,7 +24,9 @@ const { readAutoUpdateConfig } = require("./update/auto-update-config.js");
 
 appLog.install();
 
-const PUBLIC_DIR = path.join(__dirname, "public");
+// 前端静态根：2026-12-21 响应式搬家 —— server/public/ 整体迁到项目根 web/
+// （Phase 1/2：前后端分离；服务端不再拼装 HTML 片段，直接托管 web/ 的成品页面）
+const PUBLIC_DIR = path.join(__dirname, "..", "web");
 const PROJECT_ROOT = path.join(__dirname, "..");
 
 // ---------- 命令行：设置密码 ----------
@@ -58,29 +60,6 @@ function injectAssetVersion(html, publicDir) {
       return pre + url + q + post;
     }
   );
-}
-
-// ---------- 片段清单 ----------
-// 框架模式：框架文件含 <!-- @frag:xxx --> 指令（HTML）或 /* @frag:xxx */ 指令（CSS），
-// 片段在 fragments/ 下（通用分片 + 项目特有分片），组装器按指令替换插入。
-//   index.html ← 蓝图框架（HTML 指令）
-//   style.css  ← 蓝图框架（CSS 指令，样式分片在 fragments/styles/）
-function loadFragmentManifest() {
-  const fragDir = path.join(PUBLIC_DIR, "fragments");
-  if (!fs.existsSync(fragDir) || !fs.statSync(fragDir).isDirectory()) return null;
-  // 页面名 → 框架文件（public/ 下的同名文件即框架）
-  const FRAMEWORKS = ["index.html", "style.css", "login.html", "setup.html"];
-  const pages = {};
-  for (const name of FRAMEWORKS) {
-    const f = path.join(PUBLIC_DIR, name);
-    try {
-      if (fs.existsSync(f) && fs.statSync(f).isFile()) pages[name] = f;
-    } catch (_) {
-      console.log("[fragments] 框架文件不可用: " + name);
-    }
-  }
-  if (!Object.keys(pages).length) return null;
-  return { pages: pages };
 }
 
 // ---------- 油猴脚本分发 ----------
@@ -137,24 +116,6 @@ async function main() {
     if (typeof mod === "function") routes.push({ prefix: "", handler: mod });
   }
 
-  // HTML 片段组装：index.html 由 fragments/ 下的功能片段拼装（改片段刷新生效）
-  const fragManifest = loadFragmentManifest();
-  // 品牌配置（@brand:title/@brand:icon/@brand:logo 指令替换用；缺失时组装器保留原注释）
-  let brandConf = null;
-  try {
-    // 2026-09-28：brand 从项目根 assemble.json 的 brand 段读取（清单即唯一真相），统一实现见 ./config/brand
-    const { readBrand } = require("./config/brand");
-    brandConf = readBrand(__dirname);
-  } catch (_) { brandConf = null; }
-  const fragments = fragManifest
-    ? {
-        dir: path.join(PUBLIC_DIR, "fragments"),
-        pages: fragManifest.pages,
-        watch: true,
-        brand: brandConf,
-      }
-    : null;
-
   const server = createServer({
     config: cfg,
     auth: GameBananaAuth,
@@ -163,7 +124,6 @@ async function main() {
     publicRoutes: publicRoutes,
     loginPath: "/login.html",
     setupPath: "/setup.html",
-    fragments: fragments,
     // 未设密码时把首页导向首次设置页
     needsSetup: () => !cfg.readConfig().passwordHash,
     // HTML 资源版本注入
