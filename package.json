@@ -44,6 +44,9 @@
     "nas",
     "self-hosted"
   ],
+  "dependencies": {
+    "fflate": "0.8.4"
+  },
   "devDependencies": {
     "esbuild": "0.28.2",
     "typescript": "7.1.2",

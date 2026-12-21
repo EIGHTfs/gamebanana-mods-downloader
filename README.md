@@ -1,6 +1,6 @@
 # GameBanana Mod Downloader
 
-> 从 [GameBanana](https://gamebanana.com) 搜索、下载并自动整理 Mod 的零依赖 Node.js 服务：单进程、无 npm 依赖、自带网页界面，局域网浏览器直接用。
+> 从 [GameBanana](https://gamebanana.com) 搜索、下载并自动整理 Mod 的 Node.js 服务：单进程、运行时依赖仅 fflate（启动脚本自动安装）、自带网页界面，局域网浏览器直接用。
 
 
 ### npx 运行

@@ -52,9 +52,8 @@ release/
 # 所有 GameBanana-* 开发/需求/重构文档一律不入库（公开库），本地 docs/ 留底，权威副本在 ai-work-archive/开发者文档/
 docs/GameBanana-*.md
 
-# 零依赖项目本不需要依赖清单；但发布到 npm 必须有 package.json（bin/files/engines 等元信息），
-# 故只忽略 lock 文件，package.json 入库（不含 dependencies 字段，仍是零依赖实现）。
-package-lock.json
+# 2026-12-21：不再要求零依赖（运行时依赖 fflate，供 zip/unzip 二进制的纯 JS 回退）。
+# package-lock.json 入库 —— start.sh 的 npm ci --omit=dev 依赖它保证可重现安装。
 # npm 下载产物（dsh-git-push 自动追加，2026-08-20）
 yarn.lock
 pnpm-lock.yaml
