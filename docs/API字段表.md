@@ -10,7 +10,7 @@
 | `POST /api/change-password` | login（需会话 Cookie） | 200 / 400 / 403 | 设置/修改访问密码（至少 4 位） |
 | `POST /api/login` | public（无需登录） | 200 / 401 | 登录 |
 | `POST /api/logout` | public（无需登录） | 200 | 登出：销毁当前 token 对应的会话并下发清空 Cookie 的 Set-Cookie |
-| `GET /api/settings` | login（需会话 Cookie） | 200 | 读取脱敏后的站点配置：**不返回 passwordHash/passwordSalt/GameBananaCookie 明文**，只以 hasGameBananaCookie 表示是否已配置 Cookie |
+| `GET /api/settings` | login（需会话 Cookie） | 200 | 读取脱敏后的站点配置：**不返回凭据类字段**（passwordHash/passwordSalt/GameBananaCookie 明文，以及任意嵌套对象里的凭据键如 autoUpdate |
 | `POST /api/settings` | login（需会话 Cookie） | 200 / 400 | 保存站点配置（白名单字段；未出现的字段不动） |
 | `GET /api/io` | login（需会话 Cookie） | 200 | IO 监测快照：真实读写速率（/proc/self/io）+ 按来源标签/调用点归因 |
 | `GET /api/status` | public（无需登录） | 200 | 公开状态：是否需要首次设密码 + 当前会话是否已登录 |
@@ -172,7 +172,7 @@
 ## GET /api/settings
 
 - 鉴权：`login`（login（需会话 Cookie））
-- 说明：读取脱敏后的站点配置：**不返回 passwordHash/passwordSalt/GameBananaCookie 明文**，只以 hasGameBananaCookie 表示是否已配置 Cookie。
+- 说明：读取脱敏后的站点配置：**不返回凭据类字段**（passwordHash/passwordSalt/GameBananaCookie 明文，以及任意嵌套对象里的凭据键如 autoUpdate.githubToken）——按键名（githubtoken/token/accesstoken/secret/password/passwordhash/passwordsalt/credential(s)/privatekey/apikey）递归剥离；只以 hasGameBananaCookie 表示是否已配置 Cookie；autoUpdate 块整体不下发（其对外视图走 /api/auto-update/status 的 hasGithubToken）。
 
 **响应**
 
@@ -1936,7 +1936,7 @@ GameBananaCookie 的元数据（只回统计量，绝不回传 Cookie 明文）�
 
 ### PublicSettings
 
-脱敏后的站点配置（GET/POST /api/settings 的 settings 字段）。**不含** passwordHash/passwordSalt/GameBananaCookie 明文；hasGameBananaCookie 只表示是否已配置 Cookie 明文。
+脱敏后的站点配置（GET/POST /api/settings 的 settings 字段）。**不含凭据类字段**（passwordHash/passwordSalt/GameBananaCookie 明文，以及嵌套对象里的凭据键）；hasGameBananaCookie 只表示是否已配置 Cookie 明文；不含 autoUpdate 块。
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|

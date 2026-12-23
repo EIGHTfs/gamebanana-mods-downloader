@@ -9,9 +9,33 @@ const cfg = require("../../config");
 // 2026-10-11：IO 监测（真实读写速率 + 按来源归因），见 lib/io-monitor.js
 const ioMonitor = require("../browse/io-monitor");
 
-// 脱敏：不回传密码哈希/盐与 GameBananaCookie 明文，用 hasGameBananaCookie 表示是否已配置
+// 公开接口绝不下发的字段名（凭据类，含浏览器不可见的密码哈希）。
+// 新增配置项若含凭据，必须补到这里。
+// 为什么用键名集合而不是逐个 if：这类字段散落在嵌套对象里（如 autoUpdate.githubToken），
+//   写死单点剥离下次加配置又会漏 —— 用键名规则一次性覆盖（做法同 Lumigather publicConfig）。
+const SECRET_CONFIG_KEYS = new Set([
+  "githubtoken", "token", "accesstoken", "secret", "password", "passwordhash",
+  "passwordsalt", "credential", "credentials", "privatekey", "apikey",
+]);
+
+// 递归剥离凭据类字段（深度上限防止异常嵌套）。
+function stripSecretKeys(value, depth = 0) {
+  if (depth > 3 || value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((item) => stripSecretKeys(item, depth + 1));
+  const cleaned = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (SECRET_CONFIG_KEYS.has(String(key).toLowerCase())) continue;
+    cleaned[key] = stripSecretKeys(item, depth + 1);
+  }
+  return cleaned;
+}
+
+// 脱敏：按凭据键名递归剥离（含 GameBananaCookie 明文），用 hasGameBananaCookie 表示是否已配置
 function publicSettings(c) {
-  const { passwordHash, passwordSalt, GameBananaCookie, ...safe } = c;
+  // 凭据必须按键名递归剥离，不能只在顶层挑几个键删掉：嵌套对象里的凭据一样不能下发。
+  // autoUpdate 配置已移到独立文件，不再随站点配置下发；旧 config.json 里残留的 autoUpdate 也显式剔掉。
+  const sanitized = stripSecretKeys(c);
+  const { passwordHash, passwordSalt, GameBananaCookie, autoUpdate, ...safe } = sanitized;
   return Object.assign({}, safe, {
     hasGameBananaCookie: !!(GameBananaCookie && String(GameBananaCookie).trim())
   });

@@ -27,7 +27,7 @@ export interface DownloadToggles {
   images: boolean;
 }
 
-/** 脱敏后的站点配置（GET/POST /api/settings 的 settings 字段）。**不含** passwordHash/passwordSalt/GameBananaCookie 明文；hasGameBananaCookie 只表示是否已配置 Cookie 明文。 */
+/** 脱敏后的站点配置（GET/POST /api/settings 的 settings 字段）。**不含凭据类字段**（passwordHash/passwordSalt/GameBananaCookie 明文，以及嵌套对象里的凭据键）；hasGameBananaCookie 只表示是否已配置 Cookie 明文；不含 autoUpdate 块。 */
 export interface PublicSettings {
   /** HTTP 监听端口（配置文件里的值；实际生效端口以启动参数/请求 socket 为准） */
   port: number;

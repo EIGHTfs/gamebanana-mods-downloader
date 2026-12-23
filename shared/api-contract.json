@@ -54,7 +54,7 @@
     },
     "PublicSettings": {
       "type": "object",
-      "description": "脱敏后的站点配置（GET/POST /api/settings 的 settings 字段）。**不含** passwordHash/passwordSalt/GameBananaCookie 明文；hasGameBananaCookie 只表示是否已配置 Cookie 明文。",
+      "description": "脱敏后的站点配置（GET/POST /api/settings 的 settings 字段）。**不含凭据类字段**（passwordHash/passwordSalt/GameBananaCookie 明文，以及嵌套对象里的凭据键）；hasGameBananaCookie 只表示是否已配置 Cookie 明文；不含 autoUpdate 块。",
       "required": [
         "port",
         "GameBananaUserAgent",
@@ -1841,7 +1841,7 @@
       "method": "GET",
       "path": "/api/settings",
       "auth": "login",
-      "description": "读取脱敏后的站点配置：**不返回 passwordHash/passwordSalt/GameBananaCookie 明文**，只以 hasGameBananaCookie 表示是否已配置 Cookie。",
+      "description": "读取脱敏后的站点配置：**不返回凭据类字段**（passwordHash/passwordSalt/GameBananaCookie 明文，以及任意嵌套对象里的凭据键如 autoUpdate.githubToken）——按键名（githubtoken/token/accesstoken/secret/password/passwordhash/passwordsalt/credential(s)/privatekey/apikey）递归剥离；只以 hasGameBananaCookie 表示是否已配置 Cookie；autoUpdate 块整体不下发（其对外视图走 /api/auto-update/status 的 hasGithubToken）。",
       "responses": {
         "200": {
           "type": "object",

@@ -687,7 +687,11 @@ loggedTest(log, "真实 handler 响应逐一比对契约（62 端点）并执行
   await callEndpoint("status.get", authRoutes, "GET", "/api/status");
   await callEndpoint("status.post", authRoutes, "POST", "/api/status", { body: {} });
 
-  await callEndpoint("settings.get", settingsRoutes, "GET", "/api/settings");
+  const settingsGet = await callEndpoint("settings.get", settingsRoutes, "GET", "/api/settings");
+  if (settingsGet && settingsGet.settings) {
+    assert.equal("autoUpdate" in settingsGet.settings, false);
+    assert.deepEqual(collectSecretKeyHits(settingsGet.settings), [], "settings 不得含凭据类字段（递归）");
+  }
   await callEndpoint("settings.badCookie", settingsRoutes, "POST", "/api/settings", { body: { GameBananaCookie: "foo=bar" } }, 400);
   const settingsUpdated = await callEndpoint("settings.post", settingsRoutes, "POST", "/api/settings", {
     body: { downloadConcurrency: 3, downloadToggles: { files: false, images: true }, taskListRemoval: "file" },
@@ -1006,3 +1010,17 @@ after(() => {
   for (const { target, name, original } of originalFs.values()) target[name] = original;
   try { fs.rmSync(SANDBOX, { recursive: true, force: true }); } catch (_) { /* 清理失败不影响门禁结论 */ }
 });
+
+// 递归找 settings 响应里的凭据类字段名（应永远为空）。
+function collectSecretKeyHits(value, pathPrefix = "", depth = 0) {
+  const SECRET = new Set(["githubtoken", "token", "accesstoken", "secret", "password", "passwordhash",
+    "passwordsalt", "credential", "credentials", "privatekey", "apikey"]);
+  const hits = [];
+  if (depth > 4 || value === null || typeof value !== "object") return hits;
+  for (const [key, item] of Object.entries(value)) {
+    const p = pathPrefix ? `${pathPrefix}.${key}` : key;
+    if (SECRET.has(String(key).toLowerCase())) hits.push(p);
+    hits.push(...collectSecretKeyHits(item, p, depth + 1));
+  }
+  return hits;
+}
