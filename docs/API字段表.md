@@ -65,7 +65,7 @@
 | `POST /api/merge-roles` | login（需会话 Cookie） | 200 / 400 | 按 mapping 合并角色重复目录：**默认 dryRun（只有 body |
 | `POST /api/cleanup-empty-dirs` | login（需会话 Cookie） | 200 / 400 | 清空空壳目录（完全空或仅含 |
 | `GET /api/auto-update/status` | login（需会话 Cookie） | 200 | 自动更新配置（脱敏，githubToken 不返回只给 hasGithubToken）与运行状态 |
-| `POST /api/auto-update/config` | login（需会话 Cookie） | 200 | 写入自动更新独立配置（server/update/auto-update-config |
+| `POST /api/auto-update/config` | login（需会话 Cookie） | 200 | 写入自动更新独立配置（server/shared/update/auto-update-config |
 | `POST /api/auto-update/check` | login（需会话 Cookie） | 200 / 400 | 手动触发一次 GitHub 更新检查：**仅 enabled=true 且 mode=github 支持**（否则 400）；发现新版本只记 lastCheck |
 | `POST /api/auto-update/apply` | login（需会话 Cookie） | 200 / 400 | 应用已检测到的新版本：**仅 github 模式且 lastCheck |
 | `POST /api/auto-update/restart` | login（需会话 Cookie） | 200 | 手动触发重启（不依赖文件变更检测）：计划 2 秒后重启，响应 message 固定提示 |
@@ -1815,7 +1815,7 @@
 ## POST /api/auto-update/config
 
 - 鉴权：`login`（login（需会话 Cookie））
-- 说明：写入自动更新独立配置（server/update/auto-update-config.json）并重启监控。**只认 enabled/mode/interval 三个字段**；githubRepo/githubBranch/githubToken 从已有配置继承，前端提交也不覆盖。interval 缺省沿用旧值或 3600；mode 缺省沿用旧值或 watch。响应 autoUpdate 为脱敏后的新配置。
+- 说明：写入自动更新独立配置（server/shared/update/auto-update-config.json）并重启监控。**只认 enabled/mode/interval 三个字段**；githubRepo/githubBranch/githubToken 从已有配置继承，前端提交也不覆盖。interval 缺省沿用旧值或 3600；mode 缺省沿用旧值或 watch。响应 autoUpdate 为脱敏后的新配置。
 
 **请求体**
 
@@ -2298,7 +2298,7 @@ GET /api/task/export 导出的任务文件（按 modId 去重）。
 
 ### AutoUpdateConfig
 
-自动更新配置对外形态（独立 server/update/auto-update-config.json）。**githubToken 永不出现在响应里**，只以 hasGithubToken 布尔告知；githubRepo/githubBranch 可能出现但前端不能通过 POST config 修改。
+自动更新配置对外形态（独立 server/shared/update/auto-update-config.json）。**githubToken 永不出现在响应里**，只以 hasGithubToken 布尔告知；githubRepo/githubBranch 可能出现但前端不能通过 POST config 修改。
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|

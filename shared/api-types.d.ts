@@ -512,7 +512,7 @@ export interface HashIndexStatus {
   compacted?: number;
 }
 
-/** 自动更新配置对外形态（独立 server/update/auto-update-config.json）。**githubToken 永不出现在响应里**，只以 hasGithubToken 布尔告知；githubRepo/githubBranch 可能出现但前端不能通过 POST config 修改。 */
+/** 自动更新配置对外形态（独立 server/shared/update/auto-update-config.json）。**githubToken 永不出现在响应里**，只以 hasGithubToken 布尔告知；githubRepo/githubBranch 可能出现但前端不能通过 POST config 修改。 */
 export interface AutoUpdateConfig {
   /** 是否启用自动更新 */
   enabled: boolean;

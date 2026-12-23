@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "description": "GameBanana Mods Downloader HTTP API 契约 —— 覆盖 server/routes/*.js 全部 62 条已注册路由。字段名/类型/可空/隐含语义只在这里定义；test/api-contract.test.cjs 用真实路由 handler 挨个打一遍并校验（响应键 ⊆ 契约键、required 都在、类型/枚举/可空匹配；声明过的端点必须全部被实际打到）。改字段必须同批改契约，门禁会红。",
+  "description": "GameBanana Mods Downloader HTTP API 契约 —— 覆盖 server/ 全部 62 条已注册路由。字段名/类型/可空/隐含语义只在这里定义；test/api-contract.test.cjs 用真实路由 handler 挨个打一遍并校验（响应键 ⊆ 契约键、required 都在、类型/枚举/可空匹配；声明过的端点必须全部被实际打到）。改字段必须同批改契约，门禁会红。",
   "schema": {
     "note": "JSON Schema 子集：type（string|number|boolean|object|array|null，可为数组）、properties、required（字段名数组）、items、enum、$ref（#/$defs/<名>）、nullable:true（允许 null）、additionalProperties（缺省 false=闭集；true 或子 schema=开放/字典）。对象默认闭集：真实响应里出现未声明的键门禁判失败；确实开放的字典/内部对象显式写 additionalProperties 并在 description 说明。",
     "statusCodes": "responses 的键是 HTTP 状态码字符串；门禁只校验实际观察到的状态码必须已声明且响应体符合对应结构；端点级 auth=public|login。"
@@ -1311,7 +1311,7 @@
     },
     "AutoUpdateConfig": {
       "type": "object",
-      "description": "自动更新配置对外形态（独立 server/update/auto-update-config.json）。**githubToken 永不出现在响应里**，只以 hasGithubToken 布尔告知；githubRepo/githubBranch 可能出现但前端不能通过 POST config 修改。",
+      "description": "自动更新配置对外形态（独立 server/shared/update/auto-update-config.json）。**githubToken 永不出现在响应里**，只以 hasGithubToken 布尔告知；githubRepo/githubBranch 可能出现但前端不能通过 POST config 修改。",
       "required": [
         "enabled",
         "mode",
@@ -4823,7 +4823,7 @@
       "method": "POST",
       "path": "/api/auto-update/config",
       "auth": "login",
-      "description": "写入自动更新独立配置（server/update/auto-update-config.json）并重启监控。**只认 enabled/mode/interval 三个字段**；githubRepo/githubBranch/githubToken 从已有配置继承，前端提交也不覆盖。interval 缺省沿用旧值或 3600；mode 缺省沿用旧值或 watch。响应 autoUpdate 为脱敏后的新配置。",
+      "description": "写入自动更新独立配置（server/shared/update/auto-update-config.json）并重启监控。**只认 enabled/mode/interval 三个字段**；githubRepo/githubBranch/githubToken 从已有配置继承，前端提交也不覆盖。interval 缺省沿用旧值或 3600；mode 缺省沿用旧值或 watch。响应 autoUpdate 为脱敏后的新配置。",
       "body": {
         "type": "object",
         "properties": {

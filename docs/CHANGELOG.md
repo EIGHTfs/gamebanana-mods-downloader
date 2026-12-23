@@ -24,6 +24,8 @@
 
 ## 历史版本（工具启用前，人工维护）
 
+> 路径说明：下面条目里的文件路径是**当时的布局**（`server/lib/`、`server/public/`、`framework/` 等），2026-12-21 目录重组后现行布局为 `server/shared/<组>/`、`server/features/<feature>/`、前端 `web/`；按文件名可在新布局里搜到对应文件。
+
 | 版本 | 内容 |
 |---|---|
 | 1.0.0 | 独立仓库初始化（重构 P0–P4：routes/ 拆分、utils/ 去重、auth 异步、crx/ 整合） |
