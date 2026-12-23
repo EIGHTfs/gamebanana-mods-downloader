@@ -30,7 +30,7 @@ const ROOT = path.join(__dirname, "..");
 const CONTRACT_PATH = path.join(ROOT, "shared", "api-contract.json");
 
 // 前缀一律走 server/config/prefix.ts 的 helper，不在这里写死品牌前缀字面量
-const { apiPath, prefixed, cookieName } = require(path.join(ROOT, "server", "config", "prefix.ts"));
+const { apiPath, prefixed, cookieName, envName } = require(path.join(ROOT, "server", "config", "prefix.ts"));
 
 const contract = JSON.parse(fs.readFileSync(CONTRACT_PATH, "utf8"));
 const contractDefs = contract.$defs || {};
@@ -78,7 +78,7 @@ writeSandboxFile("server/shared/update/.keep.json", "{}");
 
 // 环境变量必须在 require server 模块之前设置（模块加载时解析路径）
 process.env.DATA_DIR = SANDBOX_SERVER;
-process.env.GBMD_DATA_DIR = SANDBOX_SERVER;
+process.env[envName("DATA_DIR")] = SANDBOX_SERVER;
 process.env.AUTO_UPDATE_CONFIG_FILE = SANDBOX_AUTO_UPDATE_FILE;
 
 const originalFs = new Map();

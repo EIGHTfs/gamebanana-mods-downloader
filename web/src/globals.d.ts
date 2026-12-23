@@ -1,6 +1,6 @@
 // 浏览器全局声明（2026-12-21，从 app.js 拆 TS 时补）
 // - 其它脚本（search-date-range.js / path-picker.js）暴露在 window 上的对象
-// - 页面/脚本互访的 window 动态属性（__setRestoreModeDisabled、_gbChars 等）
+// - 页面/脚本互访的 window 动态属性（__setRestoreModeDisabled、__GameBananaChars 等）
 //   统一用索引签名兜底：这些是历史遗留的全局约定，逐个补类型不划算，后续整理时再收。
 declare global {
   interface Window { [key: string]: any }

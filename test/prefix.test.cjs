@@ -23,8 +23,13 @@ const { PREFIX, RETIRED_PREFIXES, domId, storageKey, className, cookieName, envN
 
 const STR = /"([^"\\]|\\.)*"|'([^'\\]|\\.)*'|`([^`\\]|\\.)*`/gs;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// 2026-12-23：补上大写形态（env 名那种 GBMD_XXX / GAMEBANANA_XXX）——
+//   之前只查小写 gbmd/gb，改名时大小写敏感的正则漏掉了 GBMD_DATA_DIR 等一批。
 const BAD = new RegExp(
-  `(?:${esc(PREFIX)}[-._]|(?<![A-Za-z0-9_])(?:${RETIRED_PREFIXES.map(esc).join("|")})(?![A-Za-z0-9_]))`
+  `(?:${esc(PREFIX)}[-._]` +
+  `|(?<![A-Za-z0-9_])(?:${RETIRED_PREFIXES.map(esc).join("|")})(?![A-Za-z0-9_])` +
+  `|${esc(PREFIX.toUpperCase())}_` +
+  `|(?<![A-Za-z0-9_])(?:${RETIRED_PREFIXES.map((s) => esc(s.toUpperCase())).join("|")})_)`
 );
 
 /** 逐个文件：去掉 // 行注释 → 取出字符串字面量 → 匹配前缀字面量，返回命中的位置 */

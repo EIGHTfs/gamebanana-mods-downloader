@@ -5,12 +5,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-// 2026-10-18：必须隔离 —— hash-index 在**模块加载期**就解析 GBMD_JSON_DIR，不设会直接写项目真实的
+const { envName } = require("../server/config/prefix.ts");
+// 2026-10-18：必须隔离 —— hash-index 在**模块加载期**就解析 GAMEBANANA_JSON_DIR，不设会直接写项目真实的
 //   json/index/。以前只产 .jsonl（用例末尾删掉就干净），现在索引可能落在 json/index/index.db，
 //   跨次运行残留会让「新增条数」断言变成 0（实测踩到：第二次跑 GameBananaAdded=0）。
 //   这里统一指向临时目录，进程退出时清理。
 const TMP_JSON = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-p3-json-"));
-process.env.GBMD_JSON_DIR = TMP_JSON;
+process.env[envName("JSON_DIR")] = TMP_JSON;
 process.on("exit", () => {
   try { fs.rmSync(TMP_JSON, { recursive: true, force: true }); } catch (_) {}
 });

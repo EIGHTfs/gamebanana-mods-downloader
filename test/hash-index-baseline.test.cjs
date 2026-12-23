@@ -15,13 +15,14 @@
 //   `node scripts/hash-index-baseline.cjs --json-dir <json> --redact <库根> --verify test/fixtures/hash-index-baseline.json`
 //   比对整体指纹。本文件只校验夹具里搜索用例自身自洽（count 与 modIds 数量一致）。
 //
-// 隔离：临时目录 + GBMD_JSON_DIR（与 test/index-jsonl-parity.test.cjs 同一手法），绝不碰真实 json/。
+// 隔离：临时目录 + GAMEBANANA_JSON_DIR（与 test/index-jsonl-parity.test.cjs 同一手法），绝不碰真实 json/。
 const { makeLog, loggedTest } = require("./helpers/test-log.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { envName } = require("../server/config/prefix.ts");
 
 const log = makeLog("hash-index-baseline");
 
@@ -49,13 +50,13 @@ function freshIndex(jsonDir) {
   //   否则上一个临时目录的库会残留到下一个用例
   const idxStorePath = require.resolve("../server/shared/store/index-store.js");
   delete require.cache[idxStorePath];
-  const oldEnv = process.env.GBMD_JSON_DIR;
-  process.env.GBMD_JSON_DIR = jsonDir;
+  const oldEnv = process.env[envName("JSON_DIR")];
+  process.env[envName("JSON_DIR")] = jsonDir;
   try {
     return require(modPath);
   } finally {
-    if (oldEnv === undefined) delete process.env.GBMD_JSON_DIR;
-    else process.env.GBMD_JSON_DIR = oldEnv;
+    if (oldEnv === undefined) delete process.env[envName("JSON_DIR")];
+    else process.env[envName("JSON_DIR")] = oldEnv;
   }
 }
 

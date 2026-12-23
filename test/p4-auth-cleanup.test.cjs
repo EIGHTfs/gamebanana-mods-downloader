@@ -10,12 +10,13 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
+const { envName } = require("../server/config/prefix.ts");
 
 // 隔离测试目录（不污染真实 json/）
 const TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-p4-"));
-process.env.GBMD_DATA_DIR = TEST_DIR;
+process.env[envName("DATA_DIR")] = TEST_DIR;
 
-// 清除 require 缓存，让 auth.js 用新的 GBMD_DATA_DIR
+// 清除 require 缓存，让 auth.js 用新的 GAMEBANANA_DATA_DIR
 // 2026-12-21 目录重组：json-dir 在 server/shared/store/、auth 在 server/shared/auth/
 delete require.cache[require.resolve("../server/shared/store/json-dir")];
 delete require.cache[require.resolve("../server/shared/auth/auth")];
@@ -26,7 +27,7 @@ const fsAsync = require("../server/shared/infra/fs-async");
 test.after(() => {
   auth.stopCleanup();
   fs.rmSync(TEST_DIR, { recursive: true, force: true });
-  delete process.env.GBMD_DATA_DIR;
+  delete process.env[envName("DATA_DIR")];
 });
 
 // 2026-10-11 重写：模板化后 auth 换成框架版，API 与旧版不同——

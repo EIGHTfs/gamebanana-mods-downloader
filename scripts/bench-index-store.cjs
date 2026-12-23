@@ -34,7 +34,8 @@ const path = require("path");
 
 const jsonlStore = require("../server/shared/store/jsonl-store");
 const indexStore = require("../server/shared/store/index-store");
-// ⚠ 不要在这里 require hash-index：它在**模块加载期**就解析 GBMD_JSON_DIR，
+const { envName } = require("../server/config/prefix.ts");
+// ⚠ 不要在这里 require hash-index：它在**模块加载期**就解析 GAMEBANANA_JSON_DIR，
 //   顶部 require 会让它指向项目自己的 json/index（空），load() 测出来只有 1–2ms，假的。
 //   见 runLoad()：设好环境变量 + 清缓存后再 require。
 
@@ -152,11 +153,11 @@ function readBase(indexDir, base) {
 }
 
 /** 一次完整 load()：走生产同一个函数（读全部 base + 建三段 Map）
- *  必须先设 GBMD_JSON_DIR、再清缓存、才 require —— hash-index 在加载期就固化索引目录。
+ *  必须先设 GAMEBANANA_JSON_DIR、再清缓存、才 require —— hash-index 在加载期就固化索引目录。
  */
 function runLoad(indexDir) {
-  const oldEnv = process.env.GBMD_JSON_DIR;
-  process.env.GBMD_JSON_DIR = path.dirname(indexDir);
+  const oldEnv = process.env[envName("JSON_DIR")];
+  process.env[envName("JSON_DIR")] = path.dirname(indexDir);
   const modPath = require.resolve("../server/features/hashindex/hash-index.js");
   delete require.cache[modPath];
   delete require.cache[require.resolve("../server/shared/store/index-store.js")];
@@ -167,8 +168,8 @@ function runLoad(indexDir) {
     return hi.status();
   } finally {
     delete require.cache[modPath];
-    if (oldEnv === undefined) delete process.env.GBMD_JSON_DIR;
-    else process.env.GBMD_JSON_DIR = oldEnv;
+    if (oldEnv === undefined) delete process.env[envName("JSON_DIR")];
+    else process.env[envName("JSON_DIR")] = oldEnv;
   }
 }
 

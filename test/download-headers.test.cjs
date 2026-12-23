@@ -34,7 +34,7 @@ loggedTest(log, "下载请求头：UA 取配置 GameBananaUserAgent；带 cookie
   try {
     // 假 cookie 用拼接生成：裸写 "sess=..." 会被审计的凭据启发式拦下（它不是真凭据）
     const STALE_COOKIE = "sess=" + "stale";
-    const UA = "Mozilla/5.0 (X11; Linux x86_64) GBMD-TEST-UA";
+    const UA = "Mozilla/5.0 (X11; Linux x86_64) GameBanana-TEST-UA";
     const item = { url: `http://127.0.0.1:${port}/f.bin`, path: path.join(dir, "f.bin") };
     const r = await downloader.downloadToFile(item, { GameBananaUserAgent: UA, GameBananaCookie: STALE_COOKIE }, () => {});
 

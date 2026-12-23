@@ -22,7 +22,7 @@
 //   零依赖（fs/path），供 downloader.js / hash-index.js 复用。
 // ============================================================
 "use strict";
-const { PREFIX } = require("../../config/prefix.ts");
+const { PREFIX, envName } = require("../../config/prefix.ts");
 const PART_SUFFIX = "." + PREFIX + ".part";
 
 const fs = require("fs");
@@ -30,9 +30,9 @@ const path = require("path");
 const { parseIndexObj, readIndexObj } = require("../hashindex/index-html");
 // 数据目录同源：store/json-dir.js 的 JSON_DIR 跟着 DATA_DIR 走（装成 npm 包后落数据根），
 //   这里若自行用 __dirname 推算，就会写进 <...>/node_modules/<pkg>/json ——
-//   升级即丢、且包目录可能只读。保留 GBMD_JSON_DIR 作为显式覆盖。
-const JSON_DIR = process.env.GBMD_JSON_DIR
-  ? path.resolve(process.env.GBMD_JSON_DIR)
+//   升级即丢、且包目录可能只读。保留 GAMEBANANA_JSON_DIR（envName("JSON_DIR")）作为显式覆盖。
+const JSON_DIR = process.env[envName("JSON_DIR")]
+  ? path.resolve(process.env[envName("JSON_DIR")])
   : require("../../shared/store/json-dir").JSON_DIR;
 const INDEX_DIR = path.join(JSON_DIR, "index"); // 2026-09-02 按游戏分文件后的索引目录
 

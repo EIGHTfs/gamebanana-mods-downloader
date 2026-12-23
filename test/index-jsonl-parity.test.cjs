@@ -3,13 +3,14 @@
 // 目的：证明「旧 JSON 索引」与「新 JSONL 索引」被 hash-index 解析出的三段表**逐键逐值一致**，
 //       并证明启动迁移（JSON → JSONL）确实发生、旧文件可回收站找回、迁移后再加载结果不变。
 //
-// 隔离手法：hash-index 支持 GBMD_JSON_DIR 环境变量指定 json 根目录（hash-index.js:17）——
+// 隔离手法：hash-index 支持 GAMEBANANA_JSON_DIR 环境变量指定 json 根目录（hash-index.js:17）——
 //   本测试把它指向 os.tmpdir() 下的临时目录，绝不碰项目真实的 json/。
 const { makeLog, loggedTest } = require("./helpers/test-log.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { envName } = require("../server/config/prefix.ts");
 
 const log = makeLog("index-jsonl-parity");
 
@@ -21,8 +22,8 @@ function freshIndex(jsonDir) {
   delete require.cache[storePath];
   // 2026-10-18：索引存储层（SQLite 优先）也有模块级库句柄，必须一起清
   delete require.cache[require.resolve("../server/shared/store/index-store.js")];
-  const oldEnv = process.env.GBMD_JSON_DIR;
-  process.env.GBMD_JSON_DIR = jsonDir;
+  const oldEnv = process.env[envName("JSON_DIR")];
+  process.env[envName("JSON_DIR")] = jsonDir;
   try {
     const idx = require(modPath);
     const store = require(storePath);
@@ -32,8 +33,8 @@ function freshIndex(jsonDir) {
     idx.migrateIndexToJsonl();
     return { idx, store };
   } finally {
-    if (oldEnv === undefined) delete process.env.GBMD_JSON_DIR;
-    else process.env.GBMD_JSON_DIR = oldEnv;
+    if (oldEnv === undefined) delete process.env[envName("JSON_DIR")];
+    else process.env[envName("JSON_DIR")] = oldEnv;
   }
 }
 

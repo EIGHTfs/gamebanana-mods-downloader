@@ -12,11 +12,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { envName } = require("../server/config/prefix.ts");
 
 const log = makeLog("index-store");
 // 2026-10-18：默认后端已改为 JSONL（实测索引换 SQLite 反而慢，见 server/shared/store/index-store.js 的 sqliteEnabled 注释）。
 //   本文件测的是 **SQLite 后端本体**，所以显式开启；另有一条用例专门断言「默认走 JSONL」。
-process.env.GBMD_INDEX_BACKEND = "sqlite";
+process.env[envName("INDEX_BACKEND")] = "sqlite";
 const store = require("../server/shared/store/index-store.js");
 const jsonlStore = require("../server/shared/store/jsonl-store.js");
 
@@ -164,8 +165,8 @@ loggedTest(log, "stats：能报出每个 base 的行数（启动日志/迁移校
 loggedTest(log, "默认后端是 JSONL：不设开关时写文件、读回 format=jsonl、不建库", () => {
   withTmp((dir) => {
     const base = path.join(dir, "GameDefault");
-    const saved = process.env.GBMD_INDEX_BACKEND;
-    delete process.env.GBMD_INDEX_BACKEND; // 模拟生产的默认配置
+    const saved = process.env[envName("INDEX_BACKEND")];
+    delete process.env[envName("INDEX_BACKEND")]; // 模拟生产的默认配置
     try {
       const w = store.writeIndexAtomic(base, { game: "GameDefault", schema: 2 }, sampleRecords());
       assert.equal(w.ok, true, "默认应能正常写入");
@@ -175,8 +176,8 @@ loggedTest(log, "默认后端是 JSONL：不设开关时写文件、读回 forma
       assert.equal(back.format, "jsonl", "默认读回来应是 jsonl");
       assert.deepEqual(canon(back.records), canon(sampleRecords()), "内容要与写入一致");
     } finally {
-      if (saved === undefined) delete process.env.GBMD_INDEX_BACKEND;
-      else process.env.GBMD_INDEX_BACKEND = saved;
+      if (saved === undefined) delete process.env[envName("INDEX_BACKEND")];
+      else process.env[envName("INDEX_BACKEND")] = saved;
     }
   });
 });

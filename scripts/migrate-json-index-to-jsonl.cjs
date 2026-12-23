@@ -52,21 +52,21 @@ function stableJson(v) {
 }
 
 // ---------- profile：GameBanana ----------
-const GBMD_SECTIONS = ["GameBanana", "local", "name"];
+const INDEX_SECTIONS = ["GameBanana", "local", "name"];
 
 /** GameBanana：{game, GameBanana, local, name} → 记录（三个段各展开成若干条 {t,k,v}） */
 function GameBananaSplit(obj) {
   const src = obj && typeof obj === "object" ? obj : {};
   const meta = { schema: 2 };
   const records = [];
-  for (const sec of GBMD_SECTIONS) {
+  for (const sec of INDEX_SECTIONS) {
     const m = src[sec];
     if (!m || typeof m !== "object") continue;
     for (const k of Object.keys(m)) records.push({ t: sec, k, v: m[k] });
   }
   // 段以外的顶层键（如 game）进 meta，回拼时原样还原
   for (const k of Object.keys(src)) {
-    if (GBMD_SECTIONS.indexOf(k) >= 0) continue;
+    if (INDEX_SECTIONS.indexOf(k) >= 0) continue;
     meta[k] = src[k];
   }
   return { meta, records };
@@ -76,7 +76,7 @@ function GameBananaSplit(obj) {
 function GameBananaJoin(meta, records) {
   const out = {};
   for (const k of Object.keys(meta || {})) { if (k !== "schema") out[k] = meta[k]; }
-  for (const sec of GBMD_SECTIONS) out[sec] = {};
+  for (const sec of INDEX_SECTIONS) out[sec] = {};
   for (const r of records || []) { if (out[r.t]) out[r.t][r.k] = r.v; }
   return out;
 }

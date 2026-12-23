@@ -22,6 +22,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { envName } = require("../server/config/prefix.ts");
 
 // ---------- 参数 ----------
 function parseArgs(argv) {
@@ -99,16 +100,16 @@ function fingerprint(core) {
 
 // ---------- 采集 ----------
 
-/** 加载索引模块并读入全部游戏文件（GBMD_JSON_DIR 必须在 require 之前设置） */
+/** 加载索引模块并读入全部游戏文件（envName("JSON_DIR") 必须在 require 之前设置） */
 function loadIndex(jsonDir) {
-  const oldEnv = process.env.GBMD_JSON_DIR;
-  process.env.GBMD_JSON_DIR = jsonDir;
+  const oldEnv = process.env[envName("JSON_DIR")];
+  process.env[envName("JSON_DIR")] = jsonDir;
   let idx;
   try {
     idx = require("../server/features/hashindex/hash-index.js");
   } finally {
-    if (oldEnv === undefined) delete process.env.GBMD_JSON_DIR;
-    else process.env.GBMD_JSON_DIR = oldEnv;
+    if (oldEnv === undefined) delete process.env[envName("JSON_DIR")];
+    else process.env[envName("JSON_DIR")] = oldEnv;
   }
   idx.load();
   return idx;

@@ -23,7 +23,7 @@
 // 服务端时间戳计算（resolveRange）：
 //   startTs = 开始日 00:00:00 的 epoch 秒
 //   endTs   = 结束日 00:00:00 + 86400（次日零点），确保当天 mod 不遗漏
-//   // 来源：旧插件 background.js GBMD_QUERY_MODS
+//   // 来源：旧插件 background.js 的查询消息
 // ═══════════════════════════════════════════════════════════════
 "use strict";
 
@@ -125,7 +125,7 @@ function enforceDateRules(startDate, endDate, today, changedField) {
 // ═══════════════════════════════════════════════════════════════
 // 把用户选的日期范围转成 epoch 秒，供服务端搜索比对。
 // endTs 加 86400（次日零点），确保结束日期当天的 mod 不遗漏。
-// 来源：旧插件 background.js GBMD_QUERY_MODS
+// 来源：旧插件 background.js 的查询消息
 // ═══════════════════════════════════════════════════════════════
 function resolveRange(startDate, endDate) {
   const start = String(startDate || "").trim() || EARLIEST;

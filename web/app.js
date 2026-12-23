@@ -947,8 +947,8 @@ var GameBananaWeb = (() => {
     if (!t) return null;
     const removalSel = $("#taskListRemoval");
     if (removalSel) {
-      if (!removalSel._gbmdBound) {
-        removalSel._gbmdBound = true;
+      if (!removalSel._GameBananaBound) {
+        removalSel._GameBananaBound = true;
         removalSel.addEventListener("change", async () => {
           try {
             await api("/api/settings", "POST", { taskListRemoval: removalSel.value });
@@ -2055,7 +2055,7 @@ var GameBananaWeb = (() => {
       }
     });
     $("#mmAddGame").addEventListener("change", () => {
-      window.__gbChars = [];
+      window.__GameBananaChars = [];
       $("#mmComboList").style.display = "none";
     });
   }
@@ -2157,9 +2157,9 @@ var GameBananaWeb = (() => {
       try {
         const r = await api(qs);
         if (!r.ok) throw new Error(r.error || "获取失败");
-        window.__gbChars = (r.characters || []).map((c) => typeof c === "string" ? c : c.name).filter(Boolean);
+        window.__GameBananaChars = (r.characters || []).map((c) => typeof c === "string" ? c : c.name).filter(Boolean);
         if (st) {
-          st.textContent = force ? `已重新获取并保存 ${window.__gbChars.length} 个角色（json/role/<游戏名>.json，含分类网址）` : `已加载 ${window.__gbChars.length} 个角色${r.fromCache ? "（缓存）" : "（新获取）"}（英文名输入时过滤选择）`;
+          st.textContent = force ? `已重新获取并保存 ${window.__GameBananaChars.length} 个角色（json/role/<游戏名>.json，含分类网址）` : `已加载 ${window.__GameBananaChars.length} 个角色${r.fromCache ? "（缓存）" : "（新获取）"}（英文名输入时过滤选择）`;
           st.className = "status ok";
         }
         return;
@@ -2174,7 +2174,7 @@ var GameBananaWeb = (() => {
     }
   }
   function renderCombo(filter) {
-    const list = window.__gbChars || [];
+    const list = window.__GameBananaChars || [];
     const el = $("#mmComboList");
     const q = String(filter || "").trim().toLowerCase();
     const matched = q ? list.filter((c) => c.toLowerCase().includes(q)) : list;

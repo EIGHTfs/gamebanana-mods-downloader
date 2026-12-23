@@ -13,12 +13,13 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const { envName } = require("../server/config/prefix.ts");
 
 function tmpdir() { return fs.mkdtempSync(path.join(os.tmpdir(), "GameBanana-test-")); }
 function cleanup(d) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) {} }
 
 function freshDownloader(dataDir) {
-  process.env.GBMD_DATA_DIR = dataDir;
+  process.env[envName("DATA_DIR")] = dataDir;
   for (const k of Object.keys(require.cache)) {
     if (k.includes("/server/")) delete require.cache[k];
   }

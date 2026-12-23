@@ -1,9 +1,7 @@
 // ============================================================
 // 下载任务落盘存储层（**任务专属**：快照净化 + 越界键清理 + 后端选择）
 //
-// 通用底座（原子替换 + 合并写）已上提到模板：server/features/download/state-store.js
-//   模板源 templates/js/store/state-store.js（assemble.json 下发），下游项目通用；
-//   模板侧单测 bash test/state-store.test.sh（原子写/合并写/flush/cancel/pruned 计数）。
+// 通用底座（原子替换 + 合并写）：server/features/download/state-store.js（下游项目通用）。
 // 本文件只保留任务专属逻辑：
 //   1. pruneStaleResults —— 清掉 resultsMap 里越界（下标 ≥ items.length）的陈旧键
 //   2. buildSnapshot    —— 生成落盘快照（剥离运行时字段），与旧 saveTask 输出逐字段一致

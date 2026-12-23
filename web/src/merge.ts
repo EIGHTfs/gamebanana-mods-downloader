@@ -115,7 +115,7 @@ export function bindMappingGameSelect() {
       wh.innerHTML = '<option value="">— 获取失败 —</option>';
     }
   });
-  $("#mmAddGame").addEventListener("change", () => { window.__gbChars = []; $("#mmComboList").style.display = "none"; });
+  $("#mmAddGame").addEventListener("change", () => { window.__GameBananaChars = []; $("#mmComboList").style.display = "none"; });
 }
 
 // 仓库下拉：切换后启用英文/中文输入并加载角色
@@ -193,11 +193,11 @@ export async function loadGameBananaCharacters(force = false) {
       const r = await api(qs);
       if (!r.ok) throw new Error(r.error || "获取失败");
       // 2026-10-08：角色缓存改为对象数组 [{name,url}]，设置页下拉只需要名字（兼容旧格式）
-      window.__gbChars = (r.characters || []).map((c) => (typeof c === "string" ? c : c.name)).filter(Boolean);
+      window.__GameBananaChars = (r.characters || []).map((c) => (typeof c === "string" ? c : c.name)).filter(Boolean);
       if (st) {
         st.textContent = force
-          ? `已重新获取并保存 ${window.__gbChars.length} 个角色（json/role/<游戏名>.json，含分类网址）`
-          : `已加载 ${window.__gbChars.length} 个角色${r.fromCache ? "（缓存）" : "（新获取）"}（英文名输入时过滤选择）`;
+          ? `已重新获取并保存 ${window.__GameBananaChars.length} 个角色（json/role/<游戏名>.json，含分类网址）`
+          : `已加载 ${window.__GameBananaChars.length} 个角色${r.fromCache ? "（缓存）" : "（新获取）"}（英文名输入时过滤选择）`;
         st.className = "status ok";
       }
       return;
@@ -211,7 +211,7 @@ export async function loadGameBananaCharacters(force = false) {
 // 输入联想列表渲染（按过滤词匹配，最多 20 条）
 
 export function renderCombo(filter) {
-  const list = window.__gbChars || [];
+  const list = window.__GameBananaChars || [];
   const el = $("#mmComboList");
   const q = String(filter || "").trim().toLowerCase();
   const matched = q

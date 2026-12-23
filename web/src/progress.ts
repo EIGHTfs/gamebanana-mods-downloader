@@ -26,8 +26,8 @@ export async function loadTaskView() {
   //   后端 getTaskItems 对应 filter="group" / "open"。
   const removalSel = $("#taskListRemoval");
   if (removalSel) {
-    if (!removalSel._gbmdBound) {
-      removalSel._gbmdBound = true;
+    if (!removalSel._GameBananaBound) {
+      removalSel._GameBananaBound = true;
       removalSel.addEventListener("change", async () => {
         try { await api("/api/settings", "POST", { taskListRemoval: removalSel.value }); } catch (_) {}
       });
