@@ -32,7 +32,7 @@ const { spawn, execSync } = require("child_process");
 // require-sibling 自举：定位同框架内的兄弟模块（不受本文件落点影响）。
 //
 // 本文件可能与 require-sibling.js 既不同目录、也不在祖先链上
-// （本文件在 update/，marker-manifest 在 data/），故：
+// （本文件在 shared/update/，marker-manifest 在 shared/store/），故：
 // 按已知相对路径逐个试，再用祖先链兜底——无论本文件落在哪都能找到。
 function _findRequireSibling() {
   const direct = [

@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const Module = require("module");
 
-// server/shared/infra/ → 上三级 = 项目根（gamebanana-mods-downloader/）
+// server/shared/infra/ → 上三级 = 项目根
 // 项目根下所有 .js（server/、server/shared/、server/features/）都强制 CJS。
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..", "..");
 const origJs = Module._extensions[".js"];

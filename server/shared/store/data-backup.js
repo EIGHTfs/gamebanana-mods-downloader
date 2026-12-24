@@ -33,7 +33,7 @@ const ZIP_MAX_BUFFER = 512 * 1024 * 1024;
 // ---------- 工具函数（不依赖实例状态） ----------
 
 function findTool(ctx, name) {
-  // 工具自探测（统一走 tool/tool-detect.js）：
+  // 工具自探测（统一走 shared/tool/tool-detect.js）：
   //   ctx.toolDir 优先，其次项目 tool/bin、tool、tools（新旧目录都扫），再系统路径；
   //   每级做「存在 + 可执行」实测，失败自动降级；探测不到返回裸名（exec 走 PATH），
   //   与原 findTool 语义一致。
