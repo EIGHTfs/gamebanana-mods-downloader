@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/png" href="assets/favicon.png">
 <title>GameBanana Mod Downloader</title>
 <link rel="stylesheet" href="styles/themes/day.css">
 <link rel="stylesheet" href="styles/themes/night.css">
@@ -25,12 +25,12 @@
 <link rel="stylesheet" href="styles/hud.css">
 <link rel="stylesheet" href="styles/mod-group.css">
 <link rel="stylesheet" href="styles/grid-map.css">
-<script src="theme-init.js"></script>
+<script src="js/theme-init.js"></script>
 </head>
 <body>
 <header>
 <div class="brand-block">
-  <img src="logo.png" alt="GameBanana Mod Downloader" class="brand-logo">
+  <img src="assets/logo.png" alt="GameBanana Mod Downloader" class="brand-logo">
   <h1 class="brand-title">GameBanana<br>Mod<br>Downloader</h1>
 </div>
   <div class="right">
@@ -398,9 +398,9 @@
 <!-- 2026-09-01：保存设置改悬浮按钮（右下角，仅设置页显示） -->
 <div id="speedHud" class="speed-hud" hidden>⬇ 0 KB/s</div>
 
-<script src="path-picker.js"></script>
-<script src="search-date-range.js"></script>
-<script src="auto-update-settings.js"></script>
+<script src="components/path-picker.js"></script>
+<script src="components/search-date-range.js"></script>
+<script src="components/auto-update-settings.js"></script>
 <script src="app.js"></script>
 <!-- 版本参数已自动化：fragment-assembler 装配时按脚本内容 hash 自动加 ?v=（见
      fragment-assembler.js versionizeScripts），这里不用手写。 -->
