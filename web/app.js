@@ -18,17 +18,70 @@ var GameBananaWeb = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // web/src/main.ts
+  // web/product/main.ts
   var main_exports = {};
   __export(main_exports, {
     esc: () => esc,
     fmtSize: () => fmtSize,
     fmtSpeed: () => fmtSpeed,
-    init: () => init,
     isTaskEnded: () => isTaskEnded,
     rowHtml: () => rowHtml,
     typeIcon: () => typeIcon
   });
+
+  // web/shared/src/api.ts
+  var AUTH_TOKEN_KEY = "auth-token";
+  function readAuthToken() {
+    try {
+      return localStorage.getItem(AUTH_TOKEN_KEY) || "";
+    } catch (_) {
+      return "";
+    }
+  }
+  function saveAuthToken(t) {
+    try {
+      t ? localStorage.setItem(AUTH_TOKEN_KEY, t) : localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch (_) {
+    }
+  }
+  function withAuth(opts) {
+    const o = Object.assign({}, opts || {});
+    const t = readAuthToken();
+    if (t) o.headers = Object.assign({}, o.headers || {}, { Authorization: "Bearer " + t });
+    return o;
+  }
+  async function api(path, method = "GET", body) {
+    const opts = { method, headers: {}, credentials: "same-origin" };
+    if (body !== void 0) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    const r = await fetch(path, withAuth(opts));
+    if (r.status === 401) {
+      location.href = "/login.html";
+      throw new Error("未登录");
+    }
+    return r.json();
+  }
+  (function wrapFetchForAuth() {
+    const orig = window.fetch;
+    if (typeof orig !== "function") return;
+    window.fetch = function(input, init) {
+      try {
+        const url = typeof input === "string" ? input : input && input.url || "";
+        const sameOrigin = url.startsWith("/") || url.startsWith(location.origin);
+        if (sameOrigin && url.indexOf("/api/") !== -1) {
+          const t = readAuthToken();
+          if (t) {
+            init = Object.assign({}, init || {});
+            init.headers = Object.assign({}, init.headers || {}, { Authorization: "Bearer " + t });
+          }
+        }
+      } catch (_) {
+      }
+      return orig.call(this, input, init);
+    };
+  })();
 
   // web/shared/src/state.ts
   var settings = null;
@@ -94,60 +147,6 @@ var GameBananaWeb = (() => {
     return '<span class="diff-from">' + esc(from) + '</span> → <span class="diff-to">' + esc(to) + "</span>";
   }
 
-  // web/shared/src/api.ts
-  var AUTH_TOKEN_KEY = "auth-token";
-  function readAuthToken() {
-    try {
-      return localStorage.getItem(AUTH_TOKEN_KEY) || "";
-    } catch (_) {
-      return "";
-    }
-  }
-  function saveAuthToken(t) {
-    try {
-      t ? localStorage.setItem(AUTH_TOKEN_KEY, t) : localStorage.removeItem(AUTH_TOKEN_KEY);
-    } catch (_) {
-    }
-  }
-  function withAuth(opts) {
-    const o = Object.assign({}, opts || {});
-    const t = readAuthToken();
-    if (t) o.headers = Object.assign({}, o.headers || {}, { Authorization: "Bearer " + t });
-    return o;
-  }
-  async function api(path, method = "GET", body) {
-    const opts = { method, headers: {}, credentials: "same-origin" };
-    if (body !== void 0) {
-      opts.headers["Content-Type"] = "application/json";
-      opts.body = JSON.stringify(body);
-    }
-    const r = await fetch(path, withAuth(opts));
-    if (r.status === 401) {
-      location.href = "/login.html";
-      throw new Error("未登录");
-    }
-    return r.json();
-  }
-  (function wrapFetchForAuth() {
-    const orig = window.fetch;
-    if (typeof orig !== "function") return;
-    window.fetch = function(input, init2) {
-      try {
-        const url = typeof input === "string" ? input : input && input.url || "";
-        const sameOrigin = url.startsWith("/") || url.startsWith(location.origin);
-        if (sameOrigin && url.indexOf("/api/") !== -1) {
-          const t = readAuthToken();
-          if (t) {
-            init2 = Object.assign({}, init2 || {});
-            init2.headers = Object.assign({}, init2.headers || {}, { Authorization: "Bearer " + t });
-          }
-        }
-      } catch (_) {
-      }
-      return orig.call(this, input, init2);
-    };
-  })();
-
   // web/shared/src/tabs.ts
   function bindTabs() {
     document.querySelectorAll(".tab").forEach((tab) => {
@@ -172,6 +171,91 @@ var GameBananaWeb = (() => {
   function switchTab(name) {
     const tab = document.querySelector(`.tab[data-tab="${name}"]`);
     if (tab) tab.click();
+  }
+  function renderTabBar(tabs) {
+    const bar = $("#tabs");
+    if (!bar) return;
+    bar.innerHTML = "";
+    tabs.forEach((t, i) => {
+      const el = document.createElement("div");
+      el.className = "tab" + (i === 0 ? " active" : "");
+      el.dataset.tab = t.id;
+      el.textContent = t.label;
+      bar.appendChild(el);
+    });
+  }
+
+  // web/shared/src/theme.ts
+  function bindTheme(storageKey) {
+    const btn = $("#themeBtn");
+    const isNight = () => document.documentElement.getAttribute("data-theme") === "night";
+    const apply = () => {
+      if (btn) btn.textContent = isNight() ? "☀️ 白天" : "🌙 夜间";
+      try {
+        localStorage.setItem(storageKey, isNight() ? "night" : "day");
+      } catch (_) {
+      }
+    };
+    if (btn) btn.addEventListener("click", () => {
+      if (isNight()) document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", "night");
+      apply();
+    });
+    apply();
+  }
+
+  // web/shared/src/session.ts
+  function bindLogout() {
+    $("#logoutBtn").addEventListener("click", async () => {
+      try {
+        await api("/api/logout", "POST", {});
+      } catch (_) {
+      }
+      saveAuthToken("");
+      location.href = "/login.html";
+    });
+  }
+
+  // web/shared/src/settings-container.ts
+  async function mountSettingsSections(sections, ctx) {
+    for (const section of sections) {
+      if (section.mount) await section.mount(ctx);
+    }
+  }
+
+  // web/shared/src/index.ts
+  async function boot(manifest2) {
+    const ctx = {
+      api,
+      toast: (msg, kind) => showToast(msg, kind),
+      brand: manifest2.brand
+    };
+    try {
+      const st = await api("/api/status");
+      if (st.needsSetup) {
+        const w = $("#noPwdWarn");
+        if (w) w.style.display = "block";
+        const lb = $("#logoutBtn");
+        if (lb) lb.style.display = "none";
+      } else if (st.needsAuth) {
+        const s = await api("/api/settings");
+        if (!s.ok) {
+          location.href = "/login.html";
+          return ctx;
+        }
+      }
+    } catch (_) {
+    }
+    renderTabBar(manifest2.tabs);
+    bindTabs();
+    bindTheme(manifest2.brand.themeKey || manifest2.brand.prefix + "-theme");
+    bindLogout();
+    for (const tab of manifest2.tabs) {
+      if (tab.mount) await tab.mount(ctx);
+    }
+    await mountSettingsSections(manifest2.settings.sections, ctx);
+    if (manifest2.afterInit) await manifest2.afterInit(ctx);
+    return ctx;
   }
 
   // web/src/download.ts
@@ -1322,37 +1406,6 @@ var GameBananaWeb = (() => {
     });
   }
 
-  // web/shared/src/theme.ts
-  function bindTheme(storageKey) {
-    const btn = $("#themeBtn");
-    const isNight = () => document.documentElement.getAttribute("data-theme") === "night";
-    const apply = () => {
-      if (btn) btn.textContent = isNight() ? "☀️ 白天" : "🌙 夜间";
-      try {
-        localStorage.setItem(storageKey, isNight() ? "night" : "day");
-      } catch (_) {
-      }
-    };
-    if (btn) btn.addEventListener("click", () => {
-      if (isNight()) document.documentElement.removeAttribute("data-theme");
-      else document.documentElement.setAttribute("data-theme", "night");
-      apply();
-    });
-    apply();
-  }
-
-  // web/shared/src/session.ts
-  function bindLogout() {
-    $("#logoutBtn").addEventListener("click", async () => {
-      try {
-        await api("/api/logout", "POST", {});
-      } catch (_) {
-      }
-      saveAuthToken("");
-      location.href = "/login.html";
-    });
-  }
-
   // web/src/login.ts
   function fmtGameBananaLoginRemain(r) {
     if (!r || r.remainingDays == null) return "";
@@ -2223,73 +2276,81 @@ var GameBananaWeb = (() => {
     el.style.display = "block";
   }
 
-  // web/src/main.ts
-  async function init() {
-    try {
-      const st = await api("/api/status");
-      if (st.needsSetup) {
-        const w = $("#noPwdWarn");
-        if (w) w.style.display = "block";
-        const lb = $("#logoutBtn");
-        if (lb) lb.style.display = "none";
-      } else if (st.needsAuth) {
-        const s = await api("/api/settings");
-        if (!s.ok) {
-          location.href = "/login.html";
-          return;
+  // web/product/manifest.ts
+  var manifest = {
+    id: "gamebanana",
+    brand: { prefix: "GameBanana", title: "GameBanana Mod Downloader", themeKey: "GameBanana-theme" },
+    tabs: [
+      { id: "download", label: "⬇ 下载", mount: () => {
+        bindDownloadToggles();
+        bindBatch();
+      } },
+      { id: "progress", label: "📊 下载进度", mount: () => {
+        bindProgress();
+        bindTaskListCollapse();
+      } },
+      { id: "search", label: "🔍 搜索", mount: () => {
+        bindSearch();
+        bindKeywordSearch();
+      } },
+      { id: "settings", label: "⚙ 设置", mount: () => {
+        bindSettings();
+        if (window.PathPicker) PathPicker.bindEvents();
+        bindMerge();
+      } }
+    ],
+    settings: {
+      sections: [
+        { id: "games", title: "游戏下载路径（gamebanana.com.json）" },
+        { id: "default-path", title: "默认下载位置" },
+        { id: "merge", title: "角色合并 / 空文件夹清理" },
+        { id: "cred", title: "登录凭证" },
+        { id: "hash", title: "HTML 反查" },
+        { id: "password", title: "修改密码" },
+        { id: "data", title: "📦 数据备份 / 恢复" }
+      ]
+    },
+    afterInit: async () => {
+      try {
+        const sr = await api("/api/settings");
+        if (sr && sr.ok && sr.settings && sr.settings.downloadConcurrency) {
+          const ci = $("#concurrencyInput");
+          if (ci && document.activeElement !== ci) ci.value = sr.settings.downloadConcurrency;
         }
+      } catch (_) {
       }
-    } catch (_) {
-    }
-    bindTabs();
-    bindDownloadToggles();
-    bindBatch();
-    bindSearch();
-    bindKeywordSearch();
-    bindProgress();
-    bindTaskListCollapse();
-    bindSettings();
-    if (window.PathPicker) PathPicker.bindEvents();
-    bindMerge();
-    bindTheme("GameBanana-theme");
-    bindLogout();
-    try {
-      const sr = await api("/api/settings");
-      if (sr && sr.ok && sr.settings && sr.settings.downloadConcurrency) {
-        const ci = $("#concurrencyInput");
-        if (ci && document.activeElement !== ci) ci.value = sr.settings.downloadConcurrency;
+      loadGameSelects();
+      await loadSettings();
+      updateGameBananaUserBadge();
+      try {
+        const c = await api("/api/search/cache");
+        if (c.cache && c.cache.results && c.cache.results.length) {
+          setSearchResults(c.cache.results);
+          renderSearchResults(true);
+        }
+        const st = await api("/api/search-status");
+        if (st.task && st.task.status === "running") {
+          $("#searchBtn").disabled = true;
+          $("#stopSearchBtn").style.display = "inline-block";
+          startSearchPoll();
+        }
+      } catch (_) {
       }
-    } catch (_) {
-    }
-    loadGameSelects();
-    await loadSettings();
-    updateGameBananaUserBadge();
-    try {
-      const c = await api("/api/search/cache");
-      if (c.cache && c.cache.results && c.cache.results.length) {
-        setSearchResults(c.cache.results);
-        renderSearchResults(true);
+      function updServerTime() {
+        const t = /* @__PURE__ */ new Date();
+        const dateEl = $("#serverDate");
+        const clockEl = $("#serverClock");
+        const el = $("#serverTime");
+        if (dateEl) dateEl.textContent = t.toLocaleDateString("zh-CN");
+        if (clockEl) clockEl.textContent = t.toLocaleTimeString("zh-CN", { hour12: false });
+        if (!dateEl && el) el.textContent = t.toLocaleDateString("zh-CN") + " " + t.toLocaleTimeString("zh-CN", { hour12: false });
       }
-      const st = await api("/api/search-status");
-      if (st.task && st.task.status === "running") {
-        $("#searchBtn").disabled = true;
-        $("#stopSearchBtn").style.display = "inline-block";
-        startSearchPoll();
-      }
-    } catch (_) {
+      updServerTime();
+      setInterval(updServerTime, 1e3);
     }
-    function updServerTime() {
-      const t = /* @__PURE__ */ new Date();
-      const dateEl = $("#serverDate");
-      const clockEl = $("#serverClock");
-      const el = $("#serverTime");
-      if (dateEl) dateEl.textContent = t.toLocaleDateString("zh-CN");
-      if (clockEl) clockEl.textContent = t.toLocaleTimeString("zh-CN", { hour12: false });
-      if (!dateEl && el) el.textContent = t.toLocaleDateString("zh-CN") + " " + t.toLocaleTimeString("zh-CN", { hour12: false });
-    }
-    updServerTime();
-    setInterval(updServerTime, 1e3);
-  }
-  init();
+  };
+
+  // web/product/main.ts
+  boot(manifest);
   return __toCommonJS(main_exports);
 })();
