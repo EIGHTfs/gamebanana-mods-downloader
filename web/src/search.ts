@@ -1,7 +1,9 @@
-import { renderedIds, searchPollTimer, searchResults, setSearchPollTimer, setSearchResults } from "./state.ts";
-import { $, esc, fmtTs, setStatus } from "./utils.ts";
-import { api, withAuth } from "./api.ts";
-import { switchTab } from "./tabs.ts";
+import { searchPollTimer, searchResults, setSearchPollTimer, setSearchResults } from "../shared/src/state.ts";
+import { renderedIds } from "./state.ts";
+import { $, esc, setStatus } from "../shared/src/utils.ts";
+import { fmtTs } from "./utils.ts";
+import { api, withAuth } from "../shared/src/api.ts";
+import { switchTab } from "../shared/src/tabs.ts";
 import { persistDownloadToggles } from "./download.ts";
 import { rowHtml } from "./progress.ts";
 import { loadGameBananaCharacters, renderCombo } from "./merge.ts";

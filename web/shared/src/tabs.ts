@@ -1,6 +1,5 @@
-import { settings } from "./state.ts";
+// 内核：标签页切换（tab 条 + 面板容器，DOM 约定 .tab[data-tab] / #panel-<id>）
 import { $ } from "./utils.ts";
-import { api } from "./api.ts";
 
 export function bindTabs() {
   document.querySelectorAll(".tab").forEach((tab) => {
@@ -24,7 +23,3 @@ export function switchTab(name) {
   const tab = document.querySelector(`.tab[data-tab="${name}"]`);
   if (tab) tab.click();
 }
-
-// ---------- 批量下载 ----------
-// 2026-09-03：「浏览器插件以前可以选择下载内容比如图片，压缩包」
-// 勾选即时写入 /api/settings 的 downloadToggles；搜索「下载勾选项」也走同一份 config，不必每次 POST 再带。

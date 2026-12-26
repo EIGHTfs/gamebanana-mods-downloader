@@ -21,7 +21,6 @@ var GameBananaWeb = (() => {
   // web/src/main.ts
   var main_exports = {};
   __export(main_exports, {
-    bindLogout: () => bindLogout,
     esc: () => esc,
     fmtSize: () => fmtSize,
     fmtSpeed: () => fmtSpeed,
@@ -31,17 +30,12 @@ var GameBananaWeb = (() => {
     typeIcon: () => typeIcon
   });
 
-  // web/src/state.ts
+  // web/shared/src/state.ts
   var settings = null;
   var searchResults = [];
-  var renderedIds = /* @__PURE__ */ new Set();
   var searchPollTimer = null;
   var taskPollTimer = null;
   var _toastTimer = null;
-  var lightboxEl = null;
-  var __renderTaskCache = { fingerprint: "", html: "" };
-  var mergePlan = [];
-  var emptyPlan = [];
   function setSettings(value) {
     settings = value;
   }
@@ -57,37 +51,16 @@ var GameBananaWeb = (() => {
   function setToastTimer(value) {
     _toastTimer = value;
   }
-  function setLightboxEl(value) {
-    lightboxEl = value;
-  }
-  function setMergePlan(value) {
-    mergePlan = value;
-  }
-  function setEmptyPlan(value) {
-    emptyPlan = value;
-  }
 
-  // web/src/utils.ts
+  // web/shared/src/utils.ts
   var $ = (sel) => document.querySelector(sel);
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-  function setStatus(el, msg, type) {
+  function setStatus(el, msg, type = "") {
     if (!el) return;
     el.textContent = msg;
     el.className = type && type !== "status" ? "status " + type : "status";
-  }
-  function downloadJsonFile(obj, filename) {
-    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = filename || "download.json";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(a.href);
-      a.remove();
-    }, 300);
   }
   function showToast(msg, type) {
     let el = $("#appToast");
@@ -103,43 +76,6 @@ var GameBananaWeb = (() => {
     setToastTimer(setTimeout(() => {
       el.classList.remove("show");
     }, 3200));
-  }
-  function fmtTs(ts) {
-    if (!ts) return "-";
-    const d = new Date(ts * 1e3);
-    return isNaN(d.getTime()) ? "-" : d.toLocaleString("zh-CN", { hour12: false });
-  }
-  function typeIcon(t) {
-    switch (t) {
-      case "file":
-        return "📦";
-      case "image":
-        return "🖼";
-      case "blocked":
-        return "🚫";
-      case "skipped":
-        return "⏭";
-      case "error":
-        return "⚠";
-      default:
-        return "•";
-    }
-  }
-  function typeLabel(t) {
-    switch (t) {
-      case "file":
-        return "文件";
-      case "image":
-        return "图片";
-      case "blocked":
-        return "已屏蔽";
-      case "skipped":
-        return "已忽略";
-      case "error":
-        return "错误";
-      default:
-        return t;
-    }
   }
   function fmtSpeed(s) {
     if (!s || s <= 0) return "";
@@ -158,7 +94,7 @@ var GameBananaWeb = (() => {
     return '<span class="diff-from">' + esc(from) + '</span> → <span class="diff-to">' + esc(to) + "</span>";
   }
 
-  // web/src/api.ts
+  // web/shared/src/api.ts
   var AUTH_TOKEN_KEY = "auth-token";
   function readAuthToken() {
     try {
@@ -180,7 +116,7 @@ var GameBananaWeb = (() => {
     return o;
   }
   async function api(path, method = "GET", body) {
-    const opts = { method, headers: {} };
+    const opts = { method, headers: {}, credentials: "same-origin" };
     if (body !== void 0) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
@@ -192,8 +128,27 @@ var GameBananaWeb = (() => {
     }
     return r.json();
   }
+  (function wrapFetchForAuth() {
+    const orig = window.fetch;
+    if (typeof orig !== "function") return;
+    window.fetch = function(input, init2) {
+      try {
+        const url = typeof input === "string" ? input : input && input.url || "";
+        const sameOrigin = url.startsWith("/") || url.startsWith(location.origin);
+        if (sameOrigin && url.indexOf("/api/") !== -1) {
+          const t = readAuthToken();
+          if (t) {
+            init2 = Object.assign({}, init2 || {});
+            init2.headers = Object.assign({}, init2.headers || {}, { Authorization: "Bearer " + t });
+          }
+        }
+      } catch (_) {
+      }
+      return orig.call(this, input, init2);
+    };
+  })();
 
-  // web/src/tabs.ts
+  // web/shared/src/tabs.ts
   function bindTabs() {
     document.querySelectorAll(".tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -293,6 +248,73 @@ var GameBananaWeb = (() => {
       }
     }).catch(() => {
     });
+  }
+
+  // web/src/state.ts
+  var renderedIds = /* @__PURE__ */ new Set();
+  var lightboxEl = null;
+  var __renderTaskCache = { fingerprint: "", html: "" };
+  var mergePlan = [];
+  var emptyPlan = [];
+  function setLightboxEl(value) {
+    lightboxEl = value;
+  }
+  function setMergePlan(value) {
+    mergePlan = value;
+  }
+  function setEmptyPlan(value) {
+    emptyPlan = value;
+  }
+
+  // web/src/utils.ts
+  function downloadJsonFile(obj, filename) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename || "download.json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 300);
+  }
+  function fmtTs(ts) {
+    if (!ts) return "-";
+    const d = new Date(ts * 1e3);
+    return isNaN(d.getTime()) ? "-" : d.toLocaleString("zh-CN", { hour12: false });
+  }
+  function typeIcon(t) {
+    switch (t) {
+      case "file":
+        return "📦";
+      case "image":
+        return "🖼";
+      case "blocked":
+        return "🚫";
+      case "skipped":
+        return "⏭";
+      case "error":
+        return "⚠";
+      default:
+        return "•";
+    }
+  }
+  function typeLabel(t) {
+    switch (t) {
+      case "file":
+        return "文件";
+      case "image":
+        return "图片";
+      case "blocked":
+        return "已屏蔽";
+      case "skipped":
+        return "已忽略";
+      case "error":
+        return "错误";
+      default:
+        return t;
+    }
   }
 
   // web/src/search.ts
@@ -914,24 +936,6 @@ var GameBananaWeb = (() => {
       }
     });
   }
-  function bindTheme() {
-    const btn = $("#themeBtn");
-    const apply = () => {
-      const night = document.documentElement.getAttribute("data-theme") === "night";
-      btn.textContent = night ? "☀️ 白天" : "🌙 夜间";
-      try {
-        localStorage.setItem("GameBanana-theme", night ? "night" : "day");
-      } catch (_) {
-      }
-    };
-    btn.addEventListener("click", () => {
-      const night = document.documentElement.getAttribute("data-theme") === "night";
-      if (night) document.documentElement.removeAttribute("data-theme");
-      else document.documentElement.setAttribute("data-theme", "night");
-      apply();
-    });
-    apply();
-  }
 
   // web/src/progress.ts
   function bindProgress() {
@@ -1315,6 +1319,37 @@ var GameBananaWeb = (() => {
         localStorage.setItem(GROUP_COLLAPSE_KEY, JSON.stringify([...collapsed]));
       } catch (_) {
       }
+    });
+  }
+
+  // web/shared/src/theme.ts
+  function bindTheme(storageKey) {
+    const btn = $("#themeBtn");
+    const isNight = () => document.documentElement.getAttribute("data-theme") === "night";
+    const apply = () => {
+      if (btn) btn.textContent = isNight() ? "☀️ 白天" : "🌙 夜间";
+      try {
+        localStorage.setItem(storageKey, isNight() ? "night" : "day");
+      } catch (_) {
+      }
+    };
+    if (btn) btn.addEventListener("click", () => {
+      if (isNight()) document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", "night");
+      apply();
+    });
+    apply();
+  }
+
+  // web/shared/src/session.ts
+  function bindLogout() {
+    $("#logoutBtn").addEventListener("click", async () => {
+      try {
+        await api("/api/logout", "POST", {});
+      } catch (_) {
+      }
+      saveAuthToken("");
+      location.href = "/login.html";
     });
   }
 
@@ -2189,13 +2224,6 @@ var GameBananaWeb = (() => {
   }
 
   // web/src/main.ts
-  function bindLogout() {
-    $("#logoutBtn").addEventListener("click", async () => {
-      await api("/api/logout", "POST", {});
-      saveAuthToken("");
-      location.href = "/login.html";
-    });
-  }
   async function init() {
     try {
       const st = await api("/api/status");
@@ -2223,7 +2251,7 @@ var GameBananaWeb = (() => {
     bindSettings();
     if (window.PathPicker) PathPicker.bindEvents();
     bindMerge();
-    bindTheme();
+    bindTheme("GameBanana-theme");
     bindLogout();
     try {
       const sr = await api("/api/settings");

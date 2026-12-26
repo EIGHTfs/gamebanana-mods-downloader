@@ -1,23 +1,15 @@
-import { searchResults, setSearchResults, settings } from "./state.ts";
-import { $ } from "./utils.ts";
-import { api, saveAuthToken } from "./api.ts";
-import { bindTabs } from "./tabs.ts";
+import { searchResults, setSearchResults, settings } from "../shared/src/state.ts";
+import { $ } from "../shared/src/utils.ts";
+import { api } from "../shared/src/api.ts";
+import { bindTabs } from "../shared/src/tabs.ts";
 import { bindBatch, bindDownloadToggles, loadGameSelects } from "./download.ts";
 import { bindKeywordSearch, bindSearch, renderSearchResults, startSearchPoll } from "./search.ts";
 import { bindProgress, bindTaskListCollapse } from "./progress.ts";
-import { bindTheme } from "./interactions.ts";
+import { bindTheme } from "../shared/src/theme.ts";
+import { bindLogout } from "../shared/src/session.ts";
 import { bindSettings, loadSettings } from "./settings.ts";
 import { updateGameBananaUserBadge } from "./login.ts";
 import { bindMerge } from "./merge.ts";
-
-export function bindLogout() {
-  $("#logoutBtn").addEventListener("click", async () => {
-    await api("/api/logout", "POST", {});
-    // 2026-10-14：登出时一并清掉本地 token，否则 Bearer 兜底会把刚登出的会话又「自动登录」回来
-    saveAuthToken("");
-    location.href = "/login.html";
-  });
-}
 
 // ---------- 启动 ----------
 
@@ -48,7 +40,7 @@ export async function init() {
   // 2026-09-02 目录选择弹窗事件由 path-picker.js 小模块绑定（原 bindBrowse 已移除）
   if (window.PathPicker) PathPicker.bindEvents();
   bindMerge();
-  bindTheme();
+  bindTheme("GameBanana-theme");
   bindLogout();
   // 2026-08-26 修复：刷新后并发数显示 config 持久化值（无任务时 input 回填 downloadConcurrency）
   try {
@@ -96,4 +88,5 @@ init();
 // 测试用导出（row-html-baseline 基准测试在 vm 沙箱里取这些纯函数；
 // 构建时 esbuild 用 globalName=GameBananaWeb 暴露成全局对象）。
 export { rowHtml, isTaskEnded } from "./progress.ts";
-export { esc, typeIcon, fmtSize, fmtSpeed } from "./utils.ts";
+export { esc, fmtSize, fmtSpeed } from "../shared/src/utils.ts";
+export { typeIcon } from "./utils.ts";

@@ -1,5 +1,5 @@
-import { $ } from "./utils.ts";
-import { api } from "./api.ts";
+import { $ } from "../shared/src/utils.ts";
+import { api } from "../shared/src/api.ts";
 
 export function fmtGameBananaLoginRemain(r) {
   if (!r || r.remainingDays == null) return "";

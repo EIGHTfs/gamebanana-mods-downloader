@@ -1,6 +1,8 @@
-import { __renderTaskCache, settings, taskPollTimer, setTaskPollTimer } from "./state.ts";
-import { $, esc, fmtSize, fmtSpeed, typeIcon, typeLabel } from "./utils.ts";
-import { api } from "./api.ts";
+import { settings, taskPollTimer, setTaskPollTimer } from "../shared/src/state.ts";
+import { __renderTaskCache } from "./state.ts";
+import { $, esc, fmtSize, fmtSpeed } from "../shared/src/utils.ts";
+import { typeIcon, typeLabel } from "./utils.ts";
+import { api } from "../shared/src/api.ts";
 import { bindConcurrencyControl, bindRestoreMode, bindRowActionDelegation } from "./interactions.ts";
 
 export function bindProgress() {

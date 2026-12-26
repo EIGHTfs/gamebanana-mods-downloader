@@ -1,7 +1,7 @@
-import { settings, setSettings } from "./state.ts";
-import { $, esc } from "./utils.ts";
-import { api } from "./api.ts";
-import { switchTab } from "./tabs.ts";
+import { settings, setSettings } from "../shared/src/state.ts";
+import { $, esc } from "../shared/src/utils.ts";
+import { api } from "../shared/src/api.ts";
+import { switchTab } from "../shared/src/tabs.ts";
 
 export function currentDownloadToggles() {
   const filesEl = $("#dlToggleFiles");

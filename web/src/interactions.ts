@@ -1,5 +1,5 @@
-import { $, setStatus, showToast } from "./utils.ts";
-import { api } from "./api.ts";
+import { $, setStatus, showToast } from "../shared/src/utils.ts";
+import { api } from "../shared/src/api.ts";
 import { loadTaskView, renderTask, showFeedback } from "./progress.ts";
 import { openLightbox } from "./lightbox.ts";
 
@@ -117,24 +117,6 @@ export function bindRestoreMode() {
       if (rmHint) rmHint.textContent = "保存失败：" + (e.message || String(e));
     }
   });
-}
-
-// 2026-08-26 及时反馈：顶部浮动提示（2.5s 自动消失）
-
-export function bindTheme() {
-  const btn = $("#themeBtn");
-  const apply = () => {
-    const night = document.documentElement.getAttribute("data-theme") === "night";
-    btn.textContent = night ? "☀️ 白天" : "🌙 夜间";
-    try { localStorage.setItem("GameBanana-theme", night ? "night" : "day"); } catch (_) {}
-  };
-  btn.addEventListener("click", () => {
-    const night = document.documentElement.getAttribute("data-theme") === "night";
-    if (night) document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", "night");
-    apply();
-  });
-  apply();
 }
 
 // ---------- 设置 ----------

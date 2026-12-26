@@ -1,6 +1,7 @@
-import { setSettings, settings } from "./state.ts";
-import { $, downloadJsonFile, esc, setStatus, showToast } from "./utils.ts";
-import { api, withAuth } from "./api.ts";
+import { setSettings, settings } from "../shared/src/state.ts";
+import { $, esc, setStatus, showToast } from "../shared/src/utils.ts";
+import { downloadJsonFile } from "./utils.ts";
+import { api, withAuth } from "../shared/src/api.ts";
 import { renderTask } from "./progress.ts";
 import { checkGameBananaLoginStatus, updateGameBananaUserBadge } from "./login.ts";
 

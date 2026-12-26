@@ -1,6 +1,6 @@
 import { emptyPlan, mergePlan, setEmptyPlan, setMergePlan } from "./state.ts";
-import { $, diffArrow, esc, setStatus } from "./utils.ts";
-import { api } from "./api.ts";
+import { $, diffArrow, esc, setStatus } from "../shared/src/utils.ts";
+import { api } from "../shared/src/api.ts";
 import { showFeedback } from "./progress.ts";
 
 export async function mergeRolesPreview() {
