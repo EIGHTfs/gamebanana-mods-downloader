@@ -91,7 +91,8 @@ loggedTest(log, "接线：设置页「搜索游戏」→ /api/GameBanana-search-
   const routes = fs.readFileSync(path.join(ROOT, "server", "features", "games", "games.js"), "utf8");
   assert.ok(routes.includes('apiPath("search-games")'), "games.js 应注册 apiPath(\"search-games\") 路由");
   assert.ok(routes.includes("GameBananaApi.searchGames"), "应调用 GameBananaApi.searchGames");
-  const html = fs.readFileSync(path.join(ROOT, "web", "index.html"), "utf8");
+  // 2026-12-27：设置卡片 HTML 已从 index.html 迁到 web/product/sections/（阶段 3 产品化）
+  const html = fs.readFileSync(path.join(ROOT, "web", "product", "sections", "games.ts"), "utf8");
   assert.ok(html.includes('id="searchGameBtn"'), "设置页应有搜索游戏按钮");
   assert.ok(html.includes('id="searchGameCandidates"'), "设置页应有候选列表容器");
   const ui = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");

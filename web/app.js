@@ -184,6 +184,20 @@ var GameBananaWeb = (() => {
       bar.appendChild(el);
     });
   }
+  function mountPanels(tabs) {
+    const container = $(".container");
+    if (!container) return;
+    tabs.forEach((t, i) => {
+      let panel = $("#panel-" + t.id);
+      if (!panel) {
+        panel = document.createElement("div");
+        panel.className = "tab-panel" + (i === 0 ? " active" : "");
+        panel.id = "panel-" + t.id;
+        container.appendChild(panel);
+      }
+      if (t.html !== void 0) panel.innerHTML = t.html;
+    });
+  }
 
   // web/shared/src/theme.ts
   function bindTheme(storageKey) {
@@ -218,6 +232,13 @@ var GameBananaWeb = (() => {
 
   // web/shared/src/settings-container.ts
   async function mountSettingsSections(sections, ctx) {
+    const host = $("#panel-settings");
+    if (host && sections.some((section) => section.html)) {
+      host.innerHTML = "";
+      for (const section of sections) {
+        if (section.html) host.insertAdjacentHTML("beforeend", section.html);
+      }
+    }
     for (const section of sections) {
       if (section.mount) await section.mount(ctx);
     }
@@ -247,6 +268,7 @@ var GameBananaWeb = (() => {
     } catch (_) {
     }
     renderTabBar(manifest2.tabs);
+    mountPanels(manifest2.tabs);
     bindTabs();
     bindTheme(manifest2.brand.themeKey || manifest2.brand.prefix + "-theme");
     bindLogout();
@@ -256,6 +278,73 @@ var GameBananaWeb = (() => {
     await mountSettingsSections(manifest2.settings.sections, ctx);
     if (manifest2.afterInit) await manifest2.afterInit(ctx);
     return ctx;
+  }
+
+  // web/src/state.ts
+  var renderedIds = /* @__PURE__ */ new Set();
+  var lightboxEl = null;
+  var __renderTaskCache = { fingerprint: "", html: "" };
+  var mergePlan = [];
+  var emptyPlan = [];
+  function setLightboxEl(value) {
+    lightboxEl = value;
+  }
+  function setMergePlan(value) {
+    mergePlan = value;
+  }
+  function setEmptyPlan(value) {
+    emptyPlan = value;
+  }
+
+  // web/src/utils.ts
+  function downloadJsonFile(obj, filename) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename || "download.json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 300);
+  }
+  function fmtTs(ts) {
+    if (!ts) return "-";
+    const d = new Date(ts * 1e3);
+    return isNaN(d.getTime()) ? "-" : d.toLocaleString("zh-CN", { hour12: false });
+  }
+  function typeIcon(t) {
+    switch (t) {
+      case "file":
+        return "📦";
+      case "image":
+        return "🖼";
+      case "blocked":
+        return "🚫";
+      case "skipped":
+        return "⏭";
+      case "error":
+        return "⚠";
+      default:
+        return "•";
+    }
+  }
+  function typeLabel(t) {
+    switch (t) {
+      case "file":
+        return "文件";
+      case "image":
+        return "图片";
+      case "blocked":
+        return "已屏蔽";
+      case "skipped":
+        return "已忽略";
+      case "error":
+        return "错误";
+      default:
+        return t;
+    }
   }
 
   // web/src/download.ts
@@ -332,73 +421,6 @@ var GameBananaWeb = (() => {
       }
     }).catch(() => {
     });
-  }
-
-  // web/src/state.ts
-  var renderedIds = /* @__PURE__ */ new Set();
-  var lightboxEl = null;
-  var __renderTaskCache = { fingerprint: "", html: "" };
-  var mergePlan = [];
-  var emptyPlan = [];
-  function setLightboxEl(value) {
-    lightboxEl = value;
-  }
-  function setMergePlan(value) {
-    mergePlan = value;
-  }
-  function setEmptyPlan(value) {
-    emptyPlan = value;
-  }
-
-  // web/src/utils.ts
-  function downloadJsonFile(obj, filename) {
-    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = filename || "download.json";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(a.href);
-      a.remove();
-    }, 300);
-  }
-  function fmtTs(ts) {
-    if (!ts) return "-";
-    const d = new Date(ts * 1e3);
-    return isNaN(d.getTime()) ? "-" : d.toLocaleString("zh-CN", { hour12: false });
-  }
-  function typeIcon(t) {
-    switch (t) {
-      case "file":
-        return "📦";
-      case "image":
-        return "🖼";
-      case "blocked":
-        return "🚫";
-      case "skipped":
-        return "⏭";
-      case "error":
-        return "⚠";
-      default:
-        return "•";
-    }
-  }
-  function typeLabel(t) {
-    switch (t) {
-      case "file":
-        return "文件";
-      case "image":
-        return "图片";
-      case "blocked":
-        return "已屏蔽";
-      case "skipped":
-        return "已忽略";
-      case "error":
-        return "错误";
-      default:
-        return t;
-    }
   }
 
   // web/src/search.ts
@@ -1175,13 +1197,13 @@ var GameBananaWeb = (() => {
       return;
     }
     const groups = buildTaskGroups(task, doneMap);
-    const html = groups.map((g, gi) => {
+    const html12 = groups.map((g, gi) => {
       const rows = g.keptRows.map(({ item, idx }) => rowHtml(item, idx, task, doneMap));
       return groupHtml(g, gi, rows);
     }).join("");
     __renderTaskCache.fingerprint = fp;
-    __renderTaskCache.html = html || '<div class="empty">暂无任务</div>';
-    $("#taskList").innerHTML = html || '<div class="empty">暂无任务</div>';
+    __renderTaskCache.html = html12 || '<div class="empty">暂无任务</div>';
+    $("#taskList").innerHTML = html12 || '<div class="empty">暂无任务</div>';
     applyGroupCollapsedState();
   }
   function renderEmptyTask() {
@@ -1233,23 +1255,23 @@ var GameBananaWeb = (() => {
     if (task.status === "running" || task.status === "preparing") {
       const preparing = task.preparingItem;
       const active = task.activeItems || [];
-      let html = "";
+      let html12 = "";
       if (preparing && preparing.name) {
         const prepCount = `${(task.buildIndex || 0) + 1}/${task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length}`;
-        html += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">⏳</span><span>准备 ${prepCount}: ${esc(preparing.name)}</span></div>`;
+        html12 += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">⏳</span><span>准备 ${prepCount}: ${esc(preparing.name)}</span></div>`;
       } else if (task.status === "preparing" && (task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length)) {
         const prepCount = `${task.buildIndex || 0}/${task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length}`;
-        html += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">⏳</span><span>准备中（${prepCount}）…</span></div>`;
+        html12 += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">⏳</span><span>准备中（${prepCount}）…</span></div>`;
       }
       if (active.length) {
-        html += `<div class="hint" style="margin:4px 0">⬇ 进行中（${active.length} 线程）:</div>`;
+        html12 += `<div class="hint" style="margin:4px 0">⬇ 进行中（${active.length} 线程）:</div>`;
         active.forEach((a) => {
           const fromHtml = a.modName ? ` <span class="hint">· 来自 ${esc(a.modName)}</span>` : "";
           const spd = a.speed ? ` <span class="status-text">⚡ ${fmtSpeed(a.speed)}</span>` : "";
-          html += `<div class="item" style="padding:4px 8px;background:rgba(59,130,246,.08)"><span class="icon">${typeIcon(a.type)}</span><span>${esc(a.name)}${fromHtml}</span>${spd}</div>`;
+          html12 += `<div class="item" style="padding:4px 8px;background:rgba(59,130,246,.08)"><span class="icon">${typeIcon(a.type)}</span><span>${esc(a.name)}${fromHtml}</span>${spd}</div>`;
         });
       }
-      activeEl.innerHTML = html || "";
+      activeEl.innerHTML = html12 || "";
     } else {
       activeEl.innerHTML = "";
     }
@@ -1980,15 +2002,6 @@ var GameBananaWeb = (() => {
       if (e.key === "Enter") hashSearch();
     });
   }
-  function bindSettings() {
-    bindSettingsGames();
-    bindSettingsCookie();
-    bindSettingsScanIncomplete();
-    bindSettingsTaskIO();
-    bindSettingsSecurity();
-    bindSettingsHashQuery();
-    bindSettingsHashSearch();
-  }
   async function loadSettings() {
     try {
       const r = await api("/api/settings");
@@ -2016,6 +2029,191 @@ var GameBananaWeb = (() => {
     } catch (_) {
     }
   }
+
+  // web/product/panels/download.ts
+  var html = `
+<div class="card">
+  <h2>下载 Mod</h2>
+  <p class="hint">每行一个 Mod 链接或纯数字 id</p>
+  <textarea id="batchInput" rows="8" placeholder="每行一个 Mod 链接或纯数字 id" style="width:100%"></textarea>
+  <!-- 2026-09-03：「浏览器插件以前可以选择下载内容比如图片，压缩包，这两项我想给现在的server版本加回去」
+       下载页勾选、写入 config.json 全局记住；gif 跟图片；HTML 始终生成不设开关。默认两项都开。 -->
+  <div class="row mt">
+    <label><input type="checkbox" id="dlToggleFiles" checked> 压缩包（Mod 文件）</label>
+    <label><input type="checkbox" id="dlToggleImages" checked> 预览图（含 gif）</label>
+  </div>
+  <p class="hint">description.html 始终生成。关掉的一类本次不下；已有文件仍会查重归位。勾选会记住。</p>
+  <div class="row mt">
+    <button class="primary" id="batchBtn" type="button">开始下载</button>
+    <button class="ghost" id="clearBtn" type="button">清空</button>
+  </div>
+  <div class="status" id="batchStatus"></div>
+</div>
+<div class="card">
+  <h2>下载流程说明</h2>
+  <p class="hint">① 根据香蕉网网页生成 HTML（作者/游戏/分类/文件 md5/图片名/gif），并计算下载路径（映射：Characters→角色、Weapons→武器、Skins→空；角色目录「英文 – 中文」；Characters/Skins → 角色/.角色）<br>
+  ② 在整个游戏根目录搜索压缩包名/图片名，存在于其他文件夹则 mv 到计算出的完整下载路径，HTML 存入<br>
+  ③ 整理：清理 .GameBanana.part（仅 part 存在则断点续传），图片重命名为 hash 值，重复图片进根目录垃圾桶<br>
+  ④ 正式下载缺失文件（不改原始文件名，非法字符用空格替换）</p>
+</div>
+  
+`;
+  function mount() {
+    bindDownloadToggles();
+    bindBatch();
+  }
+
+  // web/product/panels/progress.ts
+  var html2 = `
+<div class="card">
+  <h2>下载进度</h2>
+  <div class="row">
+    <span id="taskState" style="font-weight:600">无任务</span>
+    <button id="pauseBtn" type="button" disabled>暂停</button>
+    <button id="resumeBtn" type="button" disabled>继续</button>
+    <button id="stopBtn" type="button" disabled class="danger">终止</button>
+    <button id="retryBtn" type="button" disabled class="ghost">重试失败</button>
+    <button id="clearFailBtn" type="button" class="ghost" title="一键移除当前下载失败的列表（一次性，不影响之后新出现的失败）">清除失败</button>
+    <!-- 2026-09-02（#16-B）：下载任务 json 导入/导出（存档备份 / 换端迁移） -->
+    <button id="taskExportBtn" type="button" class="ghost" title="导出当前下载任务为 json（含已排队的链接）">导出任务 json</button>
+    <button id="taskImportBtn" type="button" class="ghost" title="从任务 json 导入链接加入下载队列">导入任务 json</button>
+    <input type="file" id="taskImportFile" accept=".json,application/json" style="display:none">
+  </div>
+  <div class="status" id="taskJsonStatus"></div>
+  <div class="progress-wrap mt">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  </div>
+  <div id="taskMeta"></div>
+  <div id="activeList" style="margin-top:6px"></div>
+  <div class="row mt">
+    <label>并发数 <input type="number" id="concurrencyInput" min="1" max="32" value="4" style="width:70px"></label>
+    <button class="ghost" id="concurrencyBtn" type="button">应用</button>
+        
+    <div class="status" id="concurrencyStatus"></div>
+  </div>
+  <div class="row mt">
+    <label title="开启后下载任务不实际下载文件，只做垃圾桶找回/归位/生成 HTML，需下载的项直接跳过">
+      <input type="checkbox" id="restoreModeToggle"> 找回模式（不下载，仅找回/归位）
+    </label>
+    <span class="hint" id="restoreModeHint"></span>
+  </div>
+  <div id="taskList" class="mt"></div>
+</div>
+  
+`;
+  function mount2() {
+    bindProgress();
+    bindTaskListCollapse();
+  }
+
+  // web/product/panels/search.ts
+  var html3 = `
+<!-- 2026-08-31：关键词搜索 Mod 和 按时间搜索 Mod 合并为一个卡片，共用 游戏选择/普通 NSFW 筛选 -->
+<!-- 2026-10-08：拆成**三种独立搜索通道**——按关键词 / 按角色（走角色分类抓取）/ 按时间，各自有独立按钮 -->
+<div class="card">
+  <h2>搜索 Mod</h2>
+  <p class="hint">三种独立搜索通道：<b>① 按关键词</b>（中文/角色名/别号，自动归一到英文）、<b>② 按角色</b>（直接抓该角色的香蕉网分类，全量不漏）、<b>③ 按时间</b>（新增/修改/更新任一命中）；共用下方游戏与分级筛选</p>
+  <div class="row">
+    <label>游戏
+      <select id="searchGameSelect">
+        <option value="">— 请选择游戏 —</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="filterNormal" checked> 普通</label>
+    <label><input type="checkbox" id="filterNsfw" checked> NSFW</label>
+  </div>
+  <div class="row mt">
+    <label>① 按关键词 <input type="text" id="kwInput" placeholder="输入关键词" style="width:240px"></label>
+    <button class="primary" id="kwSearchBtn" type="button">关键词搜索</button>
+  </div>
+  <div class="row mt">
+    <div style="position:relative">
+      <label>② 按角色 <input type="text" id="kwRoleInput" placeholder="输入过滤" style="width:150px" disabled autocomplete="off" title="从香蕉网获取该游戏角色列表；选中后按该角色的香蕉网分类抓取全部 mod"></label>
+      <div class="combo-list" id="kwRoleCombo" style="display:none"></div>
+    </div>
+    <button class="primary" id="roleSearchBtn" type="button">按角色抓取</button>
+  </div>
+  <div class="row mt">
+    <label>③ 按时间 <input type="date" id="searchStart"></label>
+    <button class="ghost" id="earliestBtn" type="button" title="设为最早（2000-01-01，从第一个 mod 开始搜）">最早</button>
+    <label>— <input type="date" id="searchEnd"></label>
+    <button class="primary" id="searchBtn" type="button">按时间查询</button>
+    <button class="ghost" id="stopSearchBtn" type="button" style="display:none">停止搜索</button>
+  </div>
+  <div class="status" id="kwStatus"></div>
+  <div class="status" id="searchStatus"></div>
+</div>
+
+<div class="card">
+  <h2>搜索结果 <span id="resultCount" class="sub"></span></h2>
+  <div class="row" style="margin-bottom:8px">
+    <button class="primary" id="selectAllBtn" type="button" title="只勾选符合上方「普通/NSFW 筛选」的结果">全选</button>
+    <button class="ghost" id="selectNoneBtn" type="button">全不选</button>
+    <button class="success" id="downloadSelectedBtn" type="button">下载勾选项</button>
+    <button class="ghost" id="saveSearchBtn" type="button" title="把当前搜索结果覆盖写入 search_cache.json">保存</button>
+    <button class="ghost" id="clearSearchBtn" type="button">清空列表</button>
+    <button class="ghost" id="exportSearchBtn" type="button" title="导出当前搜索记录为 JSON 文件（备份/迁移用）">导出记录</button>
+    <button class="ghost" id="importSearchBtn" type="button" title="上传 JSON 文件导入搜索记录（按 modId 合并，导入覆盖原有）">导入记录</button>
+    <input type="file" id="importSearchFile" accept=".json,application/json" style="display:none">
+  </div>
+  <div class="result-list" id="searchResultList"><div class="empty">尚未搜索</div></div>
+</div>
+  
+`;
+  function mount3() {
+    bindSearch();
+    bindKeywordSearch();
+  }
+
+  // web/product/sections/games.ts
+  var html4 = `
+<div class="card">
+      <h2>游戏下载路径（gamebanana.com.json）</h2>
+      <p class="hint">网页设置读取 gamebanana.com.json：游戏名 + 香蕉网 id + 下载目录路径根目录；下载时自动找到游戏对应映射文件（mapping/&lt;游戏名&gt;.json）计算下载路径。📂 按钮 = 读取本地选择目录</p>
+      <div id="rootMapRows"></div>
+      <div class="row mt">
+        <button class="primary" id="saveGamesBtn" type="button">保存下载路径</button>
+        <span class="status" id="gamesStatus"></span>
+      </div>
+
+      <!-- 2026-08-26：输入香蕉网 id 添加游戏，游戏名自动获取 -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">➕ 添加游戏（输入香蕉网 id，游戏名自动获取）</h3>
+      <!-- 2026-10-08：按游戏名搜香蕉网游戏 → 返回 id 候选 → 点选填入下面的 id 框（不用再去网页查 id） -->
+      <div class="row">
+        <label>搜游戏 <input type="text" id="searchGameKw" placeholder="输入游戏名，如 Genshin / 原神" style="width:220px"></label>
+        <button class="ghost" id="searchGameBtn" type="button">搜索游戏</button>
+        <span class="status" id="searchGameStatus"></span>
+      </div>
+      <div id="searchGameCandidates" style="display:none;margin:6px 0 2px"></div>
+      <div class="row">
+        <label>香蕉网游戏 id <input type="number" id="addGameId" placeholder="8552（原神）" style="width:110px"></label>
+        <button class="primary" id="fetchGameBtn" type="button">获取游戏名</button>
+        <span class="status" id="addGameStatus"></span>
+      </div>
+      <div class="row mt" id="addGamePreview" style="display:none">
+        <span id="addGameName" style="font-weight:600"></span>
+        <button class="success" id="addGameConfirmBtn" type="button">添加到游戏列表</button>
+      </div>
+    </div>
+`;
+  function mount4() {
+    bindSettingsGames();
+  }
+
+  // web/product/sections/default-path.ts
+  var html5 = `
+<div class="card">
+      <h2>默认下载位置</h2>
+      <p class="hint">未在下方配置下载路径的游戏，下载时自动落到<b>该根目录/游戏名</b>文件夹（下载时自动创建游戏名目录）。留空则不启用默认位置（未配置的游戏下载会报错提示）。</p>
+      <div class="row">
+        <input type="text" id="defaultDownloadPath" placeholder="/volume1/downloads/…" style="flex:1;min-width:200px">
+      </div>
+      <div class="row mt">
+        <button class="primary" id="saveDefaultPathBtn" type="button">保存默认下载位置</button>
+        <span class="status" id="defaultPathStatus"></span>
+      </div>
+    </div>
+`;
 
   // web/src/merge.ts
   async function mergeRolesPreview() {
@@ -2276,38 +2474,225 @@ var GameBananaWeb = (() => {
     el.style.display = "block";
   }
 
+  // web/product/sections/merge.ts
+  var html6 = `
+<div class="card">
+
+      <!-- 2026-08-31：文件夹合并 = 卡片第一个功能（h3 小标题），🔄 重新获取角色 之后换行分隔 -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">🔀 文件夹合并（按映射重命名角色目录）</h3>
+      <p class="hint" style="margin:4px 0 8px">根据映射将文件夹重命名为「英文 – 中文」；同角色已有规范目录时内容并入，空目录进根目录 .trash（可恢复）</p>
+      <div class="row">
+        <label>游戏
+          <select id="mmGameSelect">
+            <option value="">— 请选择游戏 —</option>
+          </select>
+        </label>
+        <button id="mmMergeBtn" type="button">预览合并计划</button>
+        <button id="mmMergeGoBtn" type="button">确认执行</button>
+        <span class="status" id="mmMergeStatus"></span>
+      </div>
+      <div id="mmMergePlan"></div>
+
+      <!-- 2026-08-31：清空空文件夹（空壳/仅含 HTML 也算，选游戏，带被清目录预览） -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">🧹 清空空文件夹（空壳 / 仅含 HTML）</h3>
+      <div class="row">
+        <label>游戏
+          <select id="mmEmptyGame">
+            <option value="">— 请选择游戏 —</option>
+          </select>
+        </label>
+        <button id="mmEmptyBtn" type="button">预览待清空</button>
+        <button id="mmEmptyGoBtn" type="button">确认清空</button>
+        <span class="status" id="mmEmptyStatus"></span>
+      </div>
+      <div id="mmEmptyPlan"></div>
+
+      <!-- 2026-08-26：手动添加映射（选游戏/选仓库/填英文名+中文名 → 写入 mapping JSON） -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">➕ 手动添加角色映射</h3>
+      <div class="row">
+        <label>游戏
+          <select id="mmAddGame"><option value="">— 请选择游戏 —</option></select>
+        </label>
+        <label>仓库目录
+          <select id="mmAddWarehouse" disabled><option value="">— 请先选择游戏 —</option></select>
+        </label>
+        <div style="position:relative">
+          <label>英文名 <input type="text" id="mmAddEn" placeholder="输入过滤" style="width:170px" disabled autocomplete="off"></label>
+          <div class="combo-list" id="mmComboList" style="display:none"></div>
+        </div>
+        <label>中文名 <input type="text" id="mmAddZh" placeholder="奥黛塔" style="width:110px" disabled></label>
+        <button class="primary" id="mmAddBtn" type="button">添加映射</button>
+        <button class="ghost" id="mmRefreshChars" type="button" title="从香蕉网重新获取角色列表并保存到 json/role-cache.json（搜索页选角色也用它）">🔄 重新获取角色</button>
+        <span class="status" id="mmAddStatus"></span>
+      </div>
+    </div>
+`;
+  function mount5() {
+    bindMerge();
+  }
+
+  // web/product/sections/cred.ts
+  var html7 = `
+<div class="card">
+      <h2>登录凭证</h2>
+      <p class="hint">粘贴油猴脚本复制的组合文本（<code>Cookie=</code> / <code>Token=</code> / <code>AccessToken=</code>），或只填 Cookie。留空保存 = 不改已存凭证。</p>
+      <div class="row">
+        <label style="flex:1">Cookie / 凭证文本
+          <textarea id="cookieInput" rows="4" placeholder="粘贴新凭证后点保存；留空表示不改已保存的值" style="width:100%"></textarea>
+        </label>
+      </div>
+      <div class="row mt">
+        <button class="primary" id="saveCookieBtn" type="button">💾 保存凭证</button>
+        <span class="status" id="cookieStatus"></span>
+      </div>
+      <div class="row mt">
+        <button id="loginCheckBtn" type="button">检测登录状态</button>
+      </div>
+      <pre id="loginStatus" class="login-detect"></pre>
+    </div>
+`;
+  function mount6() {
+    bindSettingsCookie();
+  }
+
+  // web/product/sections/hash.ts
+  var html8 = `
+<div class="card">
+      <h2>HTML 反查</h2>
+      <p class="hint">输入文件 hash（md5）<b>或图片原始短名</b>（GameBanana 原名），反查它属于哪个 mod。三索引：GameBanana 信息表（hash → 线上 mod 信息）+ 本地表（hash → 实际下载位置）+ HTML 表（GameBanana 原名短名 → mod，扫描全部 description.html）。</p>
+      <div class="row">
+        <input type="text" id="hashInput" placeholder="hash 或图片短名" style="width:340px">
+        <button id="hashQueryBtn" type="button">查询</button>
+        <!-- 2026-09-02：重建索引支持选游戏（索引按游戏分文件存 json/index/<游戏名>.json） -->
+        <select id="hashRebuildGame" title="选择要重建索引的游戏（默认全部）" style="max-width:230px">
+          <option value="">全部游戏</option>
+        </select>
+        <button id="hashRebuildBtn" type="button" class="ghost" title="下载了新 mod 后重建索引（启动时也会自动建）；选某游戏则只重建该游戏索引">重建索引</button>
+      </div>
+      <!-- 2026-09-02（#16）：未完成任务扫描并入重建索引——重建时顺带扫描，
+           找出含 .part 残留 / html 记录文件本地缺失的未下载完 mod，整理成任务 json -->
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="hashRebuildScan" checked>
+          <span>重建时顺带扫描未完成任务（.part 残留 / 文件缺失 → 任务 json）</span>
+        </label>
+        <span class="status" id="scanIncompleteStatus"></span>
+      </div>
+      <!-- 2026-10-12：重建索引新增两个可选动作（**都默认不勾**）——
+           ① 重写 HTML：把「描述区 GameBanana 图片外链本地化」等生成侧修复应用到**存量** HTML
+              （实测 ≈6.5ms/目录，16k 目录 ≈1 分 45 秒，轻活；与重建索引同一遍遍历完成，不二次走盘）
+           ② 补算 md5：⚠️ 重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
+              曾把 /api/task 拖到无响应）⇒ 只在空闲、确实需要时勾 -->
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="hashRebuildHtml">
+          <span>重建时顺带重写 HTML（描述区图片外链本地化；≈6.5ms/目录）</span>
+        </label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="hashRebuildMd5">
+          <span>重建时补算图片内容 md5（⚠️ 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）</span>
+        </label>
+        <span class="status" id="hashRebuildStatus"></span>
+      </div>
+      <!-- 2026-10-12：进度列表的移除方式 —— 默认「整组完成才一起移除」：
+           该 mod 还有文件在下载时，已下完的预览图仍留在列表里可见；整组完成后才一起消失。 -->
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <span>进度列表移除方式</span>
+          <select id="taskListRemoval" title="下载列表里已完成的项什么时候消失" style="max-width:320px">
+            <option value="group">整组完成才一起移除（预览图下完后仍可见）</option>
+            <option value="file">每个文件完成即移除</option>
+          </select>
+        </label>
+      </div>
+      <!-- 2026-09-02：导出按钮固定放这儿，扫描出 json 数据后才可点击（无数据禁用） -->
+      <div class="row" style="margin-top:6px">
+        <button id="scanIncompleteDlBtn" type="button" class="ghost" disabled title="扫描出未完成任务后可一键加入下载队列">一键加入下载队列</button>
+        <button id="scanIncompleteExportBtn" type="button" class="ghost" disabled title="扫描出任务 json 后可导出保存/换端迁移">导出任务 json</button>
+      </div>
+      <div id="scanIncompleteResult" style="margin-top:8px"></div>
+      <div class="status" id="hashStatus"></div>
+      <div id="hashResult"></div>
+      <hr style="border:none;border-top:1px dashed var(--border);margin:12px 0">
+      <div class="row">
+        <input type="text" id="hashSearchInput" placeholder="按 mod 名 / 作者搜索" style="width:340px">
+        <button id="hashSearchBtn" type="button">搜索</button>
+      </div>
+      <div class="status" id="hashSearchStatus"></div>
+      <div id="hashSearchResult"></div>
+    </div>
+`;
+  function mount7() {
+    bindSettingsHashQuery();
+    bindSettingsHashSearch();
+    bindSettingsScanIncomplete();
+  }
+
+  // web/product/sections/update.ts
+  var html9 = `
+<auto-update-settings base-path="/api/auto-update"></auto-update-settings>
+`;
+
+  // web/product/sections/password.ts
+  var html10 = `
+<div class="card">
+      <h2>修改密码</h2>
+      <p class="hint">已设过密码时需先填旧密码；首次设置可留空。</p>
+      <div class="row">
+        <input type="password" id="oldPwd" placeholder="旧密码（已设密码时必填）" style="flex:1">
+      </div>
+      <div class="row mt">
+        <input type="password" id="newPwd" placeholder="新密码（至少 4 位）" style="flex:1">
+        <button class="primary" id="changePwdBtn" type="button">修改</button>
+      </div>
+      <div class="status" id="pwdStatus"></div>
+    </div>
+`;
+  function mount8() {
+    bindSettingsSecurity();
+  }
+
+  // web/product/sections/data.ts
+  var html11 = `
+<div class="card">
+      <h2>📦 数据备份 / 恢复</h2>
+      <p class="hint">导出为 zip：包含全部用户数据（配置、搜索记录、下载任务、索引/映射等，按 <code>userdata-manifest.json</code> 清单）。换机/重装后导入即可恢复。</p>
+      <div class="row">
+        <button class="primary" id="exportDataBtn" type="button">⬇ 导出用户数据</button>
+        <button class="ghost" id="importDataBtn" type="button">⬆ 导入用户数据</button>
+        <input type="file" id="importDataFile" accept=".zip" style="display:none">
+      </div>
+      <div class="status" id="dataStatus"></div>
+    </div>
+`;
+  function mount9() {
+    bindSettingsTaskIO();
+  }
+
   // web/product/manifest.ts
   var manifest = {
     id: "gamebanana",
     brand: { prefix: "GameBanana", title: "GameBanana Mod Downloader", themeKey: "GameBanana-theme" },
     tabs: [
-      { id: "download", label: "⬇ 下载", mount: () => {
-        bindDownloadToggles();
-        bindBatch();
-      } },
-      { id: "progress", label: "📊 下载进度", mount: () => {
-        bindProgress();
-        bindTaskListCollapse();
-      } },
-      { id: "search", label: "🔍 搜索", mount: () => {
-        bindSearch();
-        bindKeywordSearch();
-      } },
+      { id: "download", label: "⬇ 下载", html, mount },
+      { id: "progress", label: "📊 下载进度", html: html2, mount: mount2 },
+      { id: "search", label: "🔍 搜索", html: html3, mount: mount3 },
       { id: "settings", label: "⚙ 设置", mount: () => {
-        bindSettings();
         if (window.PathPicker) PathPicker.bindEvents();
-        bindMerge();
       } }
     ],
     settings: {
       sections: [
-        { id: "games", title: "游戏下载路径（gamebanana.com.json）" },
-        { id: "default-path", title: "默认下载位置" },
-        { id: "merge", title: "角色合并 / 空文件夹清理" },
-        { id: "cred", title: "登录凭证" },
-        { id: "hash", title: "HTML 反查" },
-        { id: "password", title: "修改密码" },
-        { id: "data", title: "📦 数据备份 / 恢复" }
+        { id: "games", title: "游戏下载路径（gamebanana.com.json）", html: html4, mount: mount4 },
+        { id: "default-path", title: "默认下载位置", html: html5 },
+        { id: "merge", title: "角色合并 / 空文件夹清理", html: html6, mount: mount5 },
+        { id: "cred", title: "登录凭证", html: html7, mount: mount6 },
+        { id: "hash", title: "HTML 反查", html: html8, mount: mount7 },
+        { id: "update", title: "自动更新", html: html9 },
+        { id: "password", title: "修改密码", html: html10, mount: mount8 },
+        { id: "data", title: "📦 数据备份 / 恢复", html: html11, mount: mount9 }
       ]
     },
     afterInit: async () => {
