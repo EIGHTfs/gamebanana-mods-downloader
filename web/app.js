@@ -1447,6 +1447,19 @@ var GameBananaWeb = (() => {
     });
   }
 
+  // web/shared/src/user-badge.ts
+  function paintUserBadge(name, remain, tone) {
+    const el = $("#UserBadge");
+    if (!el) return null;
+    const nameEl = $("#UserName");
+    const remainEl = $("#UserRemain");
+    if (nameEl) nameEl.textContent = name;
+    else el.textContent = name;
+    if (remainEl) remainEl.textContent = remain || "";
+    el.className = "sub header-stack " + (tone ? `${brand.prefix}-user-${tone}` : "");
+    return el;
+  }
+
   // web/src/login.ts
   function fmtGameBananaLoginRemain(r) {
     if (!r || r.remainingDays == null) return "";
@@ -1500,36 +1513,28 @@ var GameBananaWeb = (() => {
   }
   async function updateGameBananaUserBadge(r = null) {
     const el = $("#UserBadge");
-    const nameEl = $("#UserName");
-    const remainEl = $("#UserRemain");
     if (!el) return;
-    const setStack = (name, remain, cls) => {
-      if (nameEl) nameEl.textContent = name;
-      else el.textContent = name;
-      if (remainEl) remainEl.textContent = remain || "";
-      el.className = "sub header-stack " + cls;
-    };
     try {
       if (!r) r = await api(`/api/${BRAND.prefix}-login-status`);
       const name = r.username || "";
       const remain = fmtGameBananaLoginRemain(r);
       if (!r || !r.cookieSet) {
-        setStack("未配置凭证", "需粘贴 Cookie", `${BRAND.prefix}-user-err`);
+        paintUserBadge("未配置凭证", "需粘贴 Cookie", "err");
         el.title = "设置页粘贴 GameBanana Cookie（sess+rmc）";
         return;
       }
       if (r.warnLevel === "expired" || !r.loggedIn) {
-        setStack(r.warnLevel === "expired" ? "已过期" : "未登录", remain, `${BRAND.prefix}-user-err`);
+        paintUserBadge(r.warnLevel === "expired" ? "已过期" : "未登录", remain, "err");
         el.title = r.detail || "GameBanana Cookie 已过期，请重新复制";
       } else if (r.warnLevel === "warn") {
-        setStack(name || "已登录", "⚠️ " + remain, `${BRAND.prefix}-user-warn`);
+        paintUserBadge(name || "已登录", "⚠️ " + remain, "warn");
         el.title = r.profileUrl || "GameBanana 已登录用户";
       } else {
-        setStack(name || "已登录", remain, `${BRAND.prefix}-user-ok`);
+        paintUserBadge(name || "已登录", remain, "ok");
         el.title = r.profileUrl || "GameBanana 已登录用户";
       }
     } catch (_) {
-      setStack("", "", "");
+      paintUserBadge("", "", null);
     }
   }
 
