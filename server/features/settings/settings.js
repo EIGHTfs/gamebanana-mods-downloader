@@ -1,6 +1,6 @@
 // ============================================================
 // GameBanana - 路由：设置（config.json：GameBananaCookie/并发/会话时长/端口/默认下载路径/开关）
-// 模板化：createRoute 表式导出（"METHOD /path": handler）
+// createRoute 表式导出（"METHOD /path": handler）
 // ============================================================
 "use strict";
 

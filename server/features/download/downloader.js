@@ -54,7 +54,7 @@ const KEEP_ALIVE_MS = 60000;
 const HTTPS_AGENT = new https.Agent({ keepAlive: true, keepAliveMsecs: KEEP_ALIVE_MS, maxSockets: 64, maxFreeSockets: 32 });
 const HTTP_AGENT = new http.Agent({ keepAlive: true, keepAliveMsecs: KEEP_ALIVE_MS, maxSockets: 64, maxFreeSockets: 32 });
 
-const jsonDir = require("../../shared/store/json-dir"); // 统一引用模板版（B2 合并：lib 版已并入模板源）
+const jsonDir = require("../../shared/store/json-dir"); // 统一引用共享实现（B2 合并：lib 版已并入共享模块）
 const TASK_FILE = jsonDir.migrateRuntimeJson("download_task.json"); //userdata-manifest.json file json/download_task.json 下载任务列表
 // 2026-10-11 落盘优化：任务落盘走独立存储层（越界键清理 + 快照净化 + 原子写 + 合并写），可单测
 const taskStore = require("./download-task-store");

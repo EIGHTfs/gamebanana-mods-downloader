@@ -30,7 +30,7 @@ test.after(() => {
   delete process.env[envName("DATA_DIR")];
 });
 
-// 2026-10-11 重写：模板化后 auth 换成框架版，API 与旧版不同——
+// 2026-10-11 重写：auth 换成框架版，API 与旧版不同——
 //   · 没有 auth.sessions 导出（用 loadSessions() 取当前条数）
 //   · createSession({ hours }) 同步返回 { token }（旧写法 createSession(72) 返回裸 token）
 //   · 清理方法名是 pruneExpired（旧名 cleanupExpired）；isValidSession/destroySession 同步

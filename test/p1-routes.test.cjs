@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const log = makeLog("p1-routes");
 
 // 收集某路由文件注册的 (method path) 串
-// 2026-10-11 改：模板化后路由表由 createRoute 的闭包持有，外部无从核对；
+// 2026-10-11 改：路由表由 createRoute 的闭包持有，外部无从核对；
 //   工厂现已把解析后的表挂到返回值上（routeHandler.routes，只读），因此直接读表即可——
 //   不再需要伪造 api 对象去拦截 route/routePublic 调用（旧写法在表式范式下收集到 0 条）。
 // 路由文件已随目录重组迁入 server/features/<feature>/，按功能名映射到新位置
@@ -81,7 +81,7 @@ loggedTest(log, "路由注册清单与拆分前一致（共 62 条）", async ()
 });
 
 // ---------- bug#6 ----------
-// 2026-10-11 修：utils/http → http/http-utils（模板化改造后模块归位）
+// 2026-10-11 修：utils/http → http/http-utils（改造后模块归位）
 const { cleanCookie, readBody } = require("../server/shared/infra/http-utils");
 loggedTest(log, "bug#6 cleanCookie 清洗三种脏形态", () => {
   assert.equal(cleanCookie("sess=abc; rmc=def"), "sess=abc; rmc=def");   // 纯串原样

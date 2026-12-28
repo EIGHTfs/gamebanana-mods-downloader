@@ -20,18 +20,11 @@
 // @license      MIT
 // ==/UserScript==
 
-/* ============================================================
- * 本文件由模板组装生成，请勿手改。
- *   模板: templates/userscript/cookie-fetch/
- *   项目: templates/_downloader/_gamebanana-mods/userscript/
- *   组装: node scripts/build-userscript.js <项目目录> <输出>
- * ============================================================ */
-(function () { // dsh-skip-func-length 油猴脚本标准 IIFE 包裹（模板组装，全脚本一体，不可按行拆分）
+(function () { // dsh-skip-func-length 油猴脚本标准 IIFE 包裹（全脚本一体，不可按行拆分）
     "use strict";
 
-    // ---- 项目配置（来自 00-config.json；命名带前缀避免与脚本自有 CFG 冲突）----
+    // ---- 项目配置（命名带前缀避免与脚本自有 CFG 冲突）----
     const __US_CFG = {
-    "templateDir": "templates/userscript/cookie-fetch",
     "name": "GameBanana 下载助手（Cookie + 一键发送到服务器）",
     "namespace": "GameBanana-cred",
     "version": "4.5.2",
@@ -563,7 +556,7 @@ a[href*="/video/"],a[href*="/v/"]{-webkit-touch-callout:none}
         setTimeout(() => { el.textContent = ""; el.className = ""; }, 3500);
     }
 
-    /** 面板 DOM 骨架（本项目特化；由模板 28-ui.js 的 ensureUi 通过 buildPanelHtml 钩子调用） */
+    /** 面板 DOM 骨架（本项目特化；由 ensureUi 通过 buildPanelHtml 钩子调用） */
     function buildPanelHtml() {
         return `
 <div id="GameBananaCred-head"><b>GameBanana 下载助手</b><span id="GameBananaCred-close">✕</span></div>

@@ -16,6 +16,28 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_NAME="$(basename "$ROOT")"
 SERVER_DIR="$ROOT/server"
 
+# ---------- 启动脚本两阶段自更新 ----------
+# 自动更新不覆盖正在运行的启动脚本（见 server/shared/update/auto-update.js 的排除清单）：
+# 新版先写成 <脚本>.new，等下次运行本脚本时才校验并原子换入，本轮重启仍由旧脚本完成。
+# 换入的是本文件就 exec 重新以新版继续运行；语法校验不过则丢弃 .new、保留旧版。
+_START_SCRIPT_REPLACED=0
+for _new in "$ROOT/start.sh.new" "$ROOT/start-linux.sh.new" "$ROOT/start-macos.sh.new"; do
+  [ -f "$_new" ] || continue
+  _target="${_new%.new}"
+  if bash -n "$_new" 2>/dev/null; then
+    if mv -f "$_new" "$_target" 2>/dev/null; then
+      echo "启动脚本已换入新版：$(basename "$_target")" >&2
+      [ "$_target" = "$ROOT/start.sh" ] && _START_SCRIPT_REPLACED=1
+    fi
+  else
+    echo "启动脚本新版语法校验失败，保留旧版：$(basename "$_target")" >&2
+    rm -f "$_new" 2>/dev/null
+  fi
+done
+if [ "$_START_SCRIPT_REPLACED" = "1" ]; then
+  exec bash "$ROOT/start.sh" "$@"
+fi
+
 # ---------- 数据根：写路径一律不许落在包目录里 ----------
 # 为什么不能直接 PID_FILE="$ROOT/xxx.pid"：装成 npm 包后 ROOT=<...>/node_modules/<pkg>，
 #   PID/日志/配置全落进包目录 ⇒ 升级即丢（npm 整体替换该目录），且包目录可能只读。

@@ -239,7 +239,7 @@ module.exports = {
   dbPathOf
 };
 
-// ── 旧实现（2026-10-11 之前本文件自带的原子写与写入器，已上提到模板 server/features/download/state-store.js）──
+// ── 旧实现（2026-10-11 之前本文件自带的原子写与写入器，已上提到 server/features/download/state-store.js）──
 //   保留备查，勿删：
 // function writeFileAtomic(filePath, text) {
 //   const tmp = filePath + ".tmp-" + process.pid;

@@ -129,6 +129,16 @@ loggedTest(log, "copyTreeSafe: 运行态保留 + 代码更新 + 不误删目标�
     // 2026-10-11 修：重启入口按排除规则跳过——源里的 start.sh 不得覆盖目标（否则自动更新会换掉启停脚本）
     assert.equal(fs.existsSync(path.join(dst, "start.sh")), false, "start.sh 应按排除规则跳过，不复制到目标");
 
+    // 2026-12-28：启动脚本两阶段更新——已有旧脚本时，新版只写成 start.sh.new，旧脚本原样保留
+    fs.writeFileSync(path.join(dst, "start.sh"), "OLD-START");
+    au.stageStartScripts(src, dst);
+    assert.equal(fs.readFileSync(path.join(dst, "start.sh"), "utf8"), "OLD-START", "正在运行的 start.sh 不得被覆盖");
+    assert.equal(fs.readFileSync(path.join(dst, "start.sh.new"), "utf8"), "NEW-START", "新版应暂存为 start.sh.new");
+    // 目标已与源一致时应清掉残留 .new（不再重复换入）
+    fs.copyFileSync(path.join(src, "start.sh"), path.join(dst, "start.sh"));
+    au.stageStartScripts(src, dst);
+    assert.equal(fs.existsSync(path.join(dst, "start.sh.new")), false, "目标已与源一致时应清掉残留 .new");
+
     // 目标多余文件不得删除
     assert.equal(fs.existsSync(path.join(dst, "README.keep.md")), true, "目标多余文件不得删除");
 

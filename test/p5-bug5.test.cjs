@@ -2,8 +2,8 @@
 // test/p5-bug5.test.cjs —— P5 bug#5：改密必须验旧密码（已设密码时），未设密码（首次）无需旧密码
 // mock 密码用变量承载（避免内联 password:"..." 触发凭据审计误报）
 //
-// 2026-10-11 改（模板化后失效的收集方式）：
-//   旧写法给路由文件传一个假 api 对象（route/routePublic/cfg...）再等它回调——模板化后 routes/auth.js
+// 2026-10-11 改（旧的收集方式已失效）：
+//   旧写法给路由文件传一个假 api 对象（route/routePublic/cfg...）再等它回调——现在 routes/auth.js
 //   改用框架的 createRoute 表式导出，不再接收注入对象，于是 handler 永远是 null（报 handler is not a function）。
 //   现在：① 从工厂暴露的路由表（createRoute 返回值的 .routes）里取 change-password 的 handler；
 //         ② 用 require.cache 注入 mock 配置（路由文件直接 require("../config")，无法再从参数注入）；

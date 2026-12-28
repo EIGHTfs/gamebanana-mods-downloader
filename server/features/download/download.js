@@ -11,7 +11,7 @@ const GameBananaApi = require("../games/GameBananaApi");
 const incompleteScan = require("./incomplete-scan");
 
 // 模块级 handler 工厂（downloadOrReceive 等）接收 api 依赖对象；
-// 模板化后由 framework + 业务模块在本地组装，工厂函数体保持原样。
+// 由 framework + 业务模块在本地组装，工厂函数体保持原样。
 const api = { sendJson, readBody, downloader, GameBananaApi, incompleteScan };
 
 module.exports = createRoute({

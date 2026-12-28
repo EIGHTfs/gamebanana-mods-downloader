@@ -74,7 +74,7 @@ function createThrottledWriter(opts) {
     if (typeof o.ensureDir === "function") o.ensureDir();
     const text = JSON.stringify(built ? built.snapshot : raw, null, 2);
     // 2026-10-11：可选写盘回调（bytes, filePath）——项目侧可接自己的 IO 监测做归因；
-    //   模板本身不依赖任何监测实现，回调抛错也不影响落盘。
+    //   本模块不依赖任何监测实现，回调抛错也不影响落盘。
     if (typeof o.onWrite === "function") { try { o.onWrite(Buffer.byteLength(text), filePath); } catch (_) {} }
     writeFileAtomic(filePath, text);
     stats.writes++;
