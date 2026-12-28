@@ -25,7 +25,9 @@ process.on("unhandledRejection", () => {});
 
 // 拆分前的基准值（2026-10-15 采集，21 个夹具）。重构 rowHtml 后必须保持一致。
 // 2026-12-28 故意更新：行内状态图标由 emoji 改为内联 SVG（web/shared/src/icons.ts），HTML 结构变化但语义等价。
-const EXPECTED_SHA = "3b2c7b37eed352406c03a5e51b4baf3be1b471e81ae914246da44de55d9af3a4";
+// 2026-12-29 故意更新：速度（zap 图标 + 速率）从 statusText 拆成独立 row-speed HTML 片段——
+//   此前 icon("zap") 拼进 statusText 后被 rowStatusHtml 的 esc() 转义，页面直接把 SVG 源码显示成文本。
+const EXPECTED_SHA = "d8f7a259b0dd09a3232f2c8b9248437a879b41bb85d46179376efaa542feb1e6";
 
 /** 加载真实产物，返回沙箱全局（含 rowHtml） */
 function loadApp() {

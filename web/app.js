@@ -414,8 +414,27 @@ var GameBananaWeb = (() => {
     const host = $("#panel-settings");
     if (host && sections.some((section) => section.html)) {
       host.innerHTML = "";
+      let opened = false;
       for (const section of sections) {
-        if (section.html) host.insertAdjacentHTML("beforeend", section.html);
+        if (!section.html) continue;
+        const group = document.createElement("details");
+        group.className = "setting-group";
+        if (!opened) {
+          group.open = true;
+          opened = true;
+        }
+        const summary = document.createElement("summary");
+        summary.innerHTML = `<span class="setting-group-title">${section.title || section.id}</span>`;
+        group.appendChild(summary);
+        const body = document.createElement("div");
+        body.className = "group-body";
+        const content = document.createElement("div");
+        content.innerHTML = section.html;
+        const heading = content.querySelector("h2");
+        if (heading) heading.remove();
+        while (content.firstChild) body.appendChild(content.firstChild);
+        group.appendChild(body);
+        host.appendChild(group);
       }
     }
     for (const section of sections) {
@@ -457,6 +476,11 @@ var GameBananaWeb = (() => {
     bindTheme(manifest2.brand.themeKey || manifest2.brand.prefix + "-theme");
     bindLogout();
     bindTopbarMenu();
+    document.addEventListener("click", (event) => {
+      document.querySelectorAll("details.menu-details[open]").forEach((menu) => {
+        if (!menu.contains(event.target)) menu.removeAttribute("open");
+      });
+    });
     for (const tab of manifest2.tabs) {
       if (tab.mount) await tab.mount(ctx);
     }
@@ -1586,12 +1610,13 @@ var GameBananaWeb = (() => {
     const thumb = rowThumb(item, hasFile);
     const ap = activeMap[idx];
     const bar = rowBarState(r, ap);
-    if (ap && ap.speed) statusText += ` ${icon("zap")}${fmtSpeed(ap.speed)}`;
     const barHtml = `<span class="row-bar ${bar.cls}"><span class="row-bar-fill" style="width:${bar.pct}%"></span></span>`;
     const sizeText = rowSizeText(item, r, ap);
     const sizeHtml = sizeText ? `<span class="row-size" title="已下载 / 文件大小">${esc(sizeText)}</span>` : "";
+    const speedText = ap && ap.speed ? fmtSpeed(ap.speed) : "";
+    const speedHtml = speedText ? ` <span class="row-speed">${icon("zap")}${esc(speedText)}</span>` : "";
     const statusHtml = rowStatusHtml(cls, statusText);
-    return `<div class="item ${cls}"><span class="icon">${statusIcon}</span><span class="item-name">${esc(item.displayName || item.path || item.url || "")}${barHtml}${sizeHtml}</span><span class="status-text">${statusHtml}${actBtns}</span>${thumb}</div>`;
+    return `<div class="item ${cls}"><span class="icon">${statusIcon}</span><span class="item-name">${esc(item.displayName || item.path || item.url || "")}${barHtml}${sizeHtml}</span><span class="status-text">${statusHtml}${speedHtml}${actBtns}</span>${thumb}</div>`;
   }
   function groupHtml(g, gi, rows) {
     const key = g.key;
@@ -2270,8 +2295,8 @@ var GameBananaWeb = (() => {
   <!-- 2026-09-03：「浏览器插件以前可以选择下载内容比如图片，压缩包，这两项我想给现在的server版本加回去」
        下载页勾选、写入 config.json 全局记住；gif 跟图片；HTML 始终生成不设开关。默认两项都开。 -->
   <div class="row mt">
-    <label><input type="checkbox" id="dlToggleFiles" checked> 压缩包（Mod 文件）</label>
-    <label><input type="checkbox" id="dlToggleImages" checked> 预览图（含 gif）</label>
+    <label class="toggle-button"><input type="checkbox" id="dlToggleFiles" checked>压缩包（Mod 文件）</label>
+    <label class="toggle-button"><input type="checkbox" id="dlToggleImages" checked>预览图（含 gif）</label>
   </div>
   <p class="hint">description.html 始终生成。关掉的一类本次不下；已有文件仍会查重归位。勾选会记住。</p>
   <div class="row mt">
@@ -2304,10 +2329,14 @@ var GameBananaWeb = (() => {
     <button id="resumeBtn" type="button" disabled>继续</button>
     <button id="stopBtn" type="button" disabled class="danger">终止</button>
     <button id="retryBtn" type="button" disabled class="ghost">重试失败</button>
-    <button id="clearFailBtn" type="button" class="ghost" title="一键移除当前下载失败的列表（一次性，不影响之后新出现的失败）">清除失败</button>
-    <!-- 2026-09-02（#16-B）：下载任务 json 导入/导出（存档备份 / 换端迁移） -->
-    <button id="taskExportBtn" type="button" class="ghost" title="导出当前下载任务为 json（含已排队的链接）">导出任务 json</button>
-    <button id="taskImportBtn" type="button" class="ghost" title="从任务 json 导入链接加入下载队列">导入任务 json</button>
+    <details class="menu-details">
+      <summary class="text-button" aria-label="更多操作" title="更多操作">⋯</summary>
+      <div class="menu-panel">
+        <button class="text-button" id="clearFailBtn" type="button" title="一键移除当前下载失败的列表（一次性，不影响之后新出现的失败）">清除失败</button>
+        <button class="text-button" id="taskExportBtn" type="button" title="导出当前下载任务为 json（含已排队的链接）">导出任务 json</button>
+        <button class="text-button" id="taskImportBtn" type="button" title="从任务 json 导入链接加入下载队列">导入任务 json</button>
+      </div>
+    </details>
     <input type="file" id="taskImportFile" accept=".json,application/json" aria-label="导入任务 json" style="display:none">
   </div>
   <div class="status" id="taskJsonStatus"></div>
@@ -2323,8 +2352,8 @@ var GameBananaWeb = (() => {
     <div class="status" id="concurrencyStatus"></div>
   </div>
   <div class="row mt">
-    <label title="开启后下载任务不实际下载文件，只做垃圾桶找回/归位/生成 HTML，需下载的项直接跳过">
-      <input type="checkbox" id="restoreModeToggle"> 找回模式（不下载，仅找回/归位）
+    <label class="toggle-button" title="开启后下载任务不实际下载文件，只做垃圾桶找回/归位/生成 HTML，需下载的项直接跳过">
+      <input type="checkbox" id="restoreModeToggle">找回模式（不下载，仅找回/归位）
     </label>
     <span class="hint" id="restoreModeHint"></span>
   </div>
@@ -2339,37 +2368,47 @@ var GameBananaWeb = (() => {
 
   // web/product/panels/search.ts
   var html3 = `
-<!-- 2026-08-31：关键词搜索 Mod 和 按时间搜索 Mod 合并为一个卡片，共用 游戏选择/普通 NSFW 筛选 -->
-<!-- 2026-10-08：拆成**三种独立搜索通道**——按关键词 / 按角色（走角色分类抓取）/ 按时间，各自有独立按钮 -->
+<!-- 三种搜索通道（关键词 / 按角色 / 按时间）共用游戏与分级筛选；segmented 三选一，一次只展开当前通道 -->
 <div class="card">
   <h2>搜索 Mod</h2>
-  <p class="hint">三种独立搜索通道：<b>① 按关键词</b>（中文/角色名/别号，自动归一到英文）、<b>② 按角色</b>（直接抓该角色的香蕉网分类，全量不漏）、<b>③ 按时间</b>（新增/修改/更新任一命中）；共用下方游戏与分级筛选</p>
-  <div class="row">
+  <p class="hint">选通道后搜索，共用下方游戏与分级筛选：关键词走中英自动归一，按角色抓该角色全部分类，按时间按新增/修改/更新筛选</p>
+  <div class="segmented" id="searchChannels" role="tablist" aria-label="搜索通道">
+    <button type="button" role="tab" data-channel="keyword" aria-selected="true">关键词</button>
+    <button type="button" role="tab" data-channel="role" aria-selected="false">按角色</button>
+    <button type="button" role="tab" data-channel="time" aria-selected="false">按时间</button>
+  </div>
+  <div class="search-channel" data-channel="keyword">
+    <div class="row mt">
+      <label>关键词 <input type="text" id="kwInput" placeholder="输入关键词" class="input-keyword"></label>
+      <button class="primary" id="kwSearchBtn" type="button">关键词搜索</button>
+    </div>
+  </div>
+  <div class="search-channel" data-channel="role" hidden>
+    <div class="row mt">
+      <div class="combo-anchor">
+        <label>按角色 <input type="text" id="kwRoleInput" placeholder="输入过滤" class="input-role" disabled autocomplete="off" title="从香蕉网获取该游戏角色列表；选中后按该角色的香蕉网分类抓取全部 mod"></label>
+        <div class="combo-list" id="kwRoleCombo" style="display:none"></div>
+      </div>
+      <button class="primary" id="roleSearchBtn" type="button">按角色抓取</button>
+    </div>
+  </div>
+  <div class="search-channel" data-channel="time" hidden>
+    <div class="row mt">
+      <label>开始 <input type="date" id="searchStart"></label>
+      <button class="ghost" id="earliestBtn" type="button" title="设为最早（2000-01-01，从第一个 mod 开始搜）">最早</button>
+      <label>结束 <input type="date" id="searchEnd"></label>
+      <button class="primary" id="searchBtn" type="button">按时间查询</button>
+      <button class="ghost" id="stopSearchBtn" type="button" style="display:none">停止搜索</button>
+    </div>
+  </div>
+  <div class="row mt">
     <label>游戏
       <select id="searchGameSelect">
         <option value="">— 请选择游戏 —</option>
       </select>
     </label>
-    <label><input type="checkbox" id="filterNormal" checked> 普通</label>
-    <label><input type="checkbox" id="filterNsfw" checked> NSFW</label>
-  </div>
-  <div class="row mt">
-    <label>① 按关键词 <input type="text" id="kwInput" placeholder="输入关键词" class="input-keyword"></label>
-    <button class="primary" id="kwSearchBtn" type="button">关键词搜索</button>
-  </div>
-  <div class="row mt">
-    <div class="combo-anchor">
-      <label>② 按角色 <input type="text" id="kwRoleInput" placeholder="输入过滤" class="input-role" disabled autocomplete="off" title="从香蕉网获取该游戏角色列表；选中后按该角色的香蕉网分类抓取全部 mod"></label>
-      <div class="combo-list" id="kwRoleCombo" style="display:none"></div>
-    </div>
-    <button class="primary" id="roleSearchBtn" type="button">按角色抓取</button>
-  </div>
-  <div class="row mt">
-    <label>③ 按时间 <input type="date" id="searchStart"></label>
-    <button class="ghost" id="earliestBtn" type="button" title="设为最早（2000-01-01，从第一个 mod 开始搜）">最早</button>
-    <label>— <input type="date" id="searchEnd"></label>
-    <button class="primary" id="searchBtn" type="button">按时间查询</button>
-    <button class="ghost" id="stopSearchBtn" type="button" style="display:none">停止搜索</button>
+    <label class="toggle-button"><input type="checkbox" id="filterNormal" checked>普通</label>
+    <label class="toggle-button"><input type="checkbox" id="filterNsfw" checked>NSFW</label>
   </div>
   <div class="status" id="kwStatus"></div>
   <div class="status" id="searchStatus"></div>
@@ -2378,22 +2417,39 @@ var GameBananaWeb = (() => {
 <div class="card">
   <h2>搜索结果 <span id="resultCount" class="sub"></span></h2>
   <div class="row" style="margin-bottom:8px">
-    <button class="primary" id="selectAllBtn" type="button" title="只勾选符合上方「普通/NSFW 筛选」的结果">全选</button>
-    <button class="ghost" id="selectNoneBtn" type="button">全不选</button>
-    <button class="success" id="downloadSelectedBtn" type="button">下载勾选项</button>
-    <button class="ghost" id="saveSearchBtn" type="button" title="把当前搜索结果覆盖写入 search_cache.json">保存</button>
-    <button class="ghost" id="clearSearchBtn" type="button">清空列表</button>
-    <button class="ghost" id="exportSearchBtn" type="button" title="导出当前搜索记录为 JSON 文件（备份/迁移用）">导出记录</button>
-    <button class="ghost" id="importSearchBtn" type="button" title="上传 JSON 文件导入搜索记录（按 modId 合并，导入覆盖原有）">导入记录</button>
+    <button class="primary" id="downloadSelectedBtn" type="button">下载勾选项</button>
+    <button class="ghost" id="selectAllBtn" type="button" title="只勾选符合上方「普通/NSFW 筛选」的结果">全选</button>
+    <button class="text-button" id="selectNoneBtn" type="button">全不选</button>
+    <details class="menu-details">
+      <summary class="text-button" aria-label="更多操作" title="更多操作">⋯</summary>
+      <div class="menu-panel">
+        <button class="text-button" id="saveSearchBtn" type="button" title="把当前搜索结果覆盖写入 search_cache.json">保存</button>
+        <button class="text-button" id="clearSearchBtn" type="button">清空列表</button>
+        <button class="text-button" id="exportSearchBtn" type="button" title="导出当前搜索记录为 JSON 文件（备份/迁移用）">导出记录</button>
+        <button class="text-button" id="importSearchBtn" type="button" title="上传 JSON 文件导入搜索记录（按 modId 合并，导入覆盖原有）">导入记录</button>
+      </div>
+    </details>
     <input type="file" id="importSearchFile" accept=".json,application/json" aria-label="导入搜索记录" style="display:none">
   </div>
   <div class="result-list" id="searchResultList"><div class="empty">尚未搜索</div></div>
 </div>
-  
 `;
+  function bindSearchChannels() {
+    const bar = $("#searchChannels");
+    if (!bar) return;
+    const channels = Array.from(bar.querySelectorAll("[data-channel]"));
+    const setChannel = (name) => {
+      channels.forEach((tab) => tab.setAttribute("aria-selected", tab.dataset.channel === name ? "true" : "false"));
+      document.querySelectorAll(".search-channel").forEach((section) => {
+        section.hidden = section.dataset.channel !== name;
+      });
+    };
+    channels.forEach((tab) => tab.addEventListener("click", () => setChannel(tab.dataset.channel || "keyword")));
+  }
   function mount3() {
     bindSearch();
     bindKeywordSearch();
+    bindSearchChannels();
   }
 
   // web/product/sections/games.ts
@@ -2407,31 +2463,43 @@ var GameBananaWeb = (() => {
       <div id="rootMapRows" class="grid-map-list"></div>
       <div class="row mt">
         <button class="primary" id="saveGamesBtn" type="button">保存下载路径</button>
+        <button class="ghost" id="addGameOpenBtn" type="button">添加游戏</button>
         <span class="status" id="gamesStatus"></span>
       </div>
-
-      <!-- 2026-08-26：输入香蕉网 id 添加游戏，游戏名自动获取 -->
-      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">${icon("plus")} 添加游戏（输入香蕉网 id，游戏名自动获取）</h3>
-      <!-- 2026-10-08：按游戏名搜香蕉网游戏 → 返回 id 候选 → 点选填入下面的 id 框（不用再去网页查 id） -->
-      <div class="row">
-        <label>搜游戏 <input type="text" id="searchGameKw" placeholder="输入游戏名，如 Genshin / 原神" class="input-game-search"></label>
-        <button class="ghost" id="searchGameBtn" type="button">搜索游戏</button>
-        <span class="status" id="searchGameStatus"></span>
-      </div>
-      <div id="searchGameCandidates" style="display:none;margin:6px 0 2px"></div>
-      <div class="row">
-        <label>香蕉网游戏 id <input type="number" id="addGameId" placeholder="8552（原神）" class="input-game-id"></label>
-        <button class="primary" id="fetchGameBtn" type="button">获取游戏名</button>
-        <span class="status" id="addGameStatus"></span>
-      </div>
-      <div class="row mt" id="addGamePreview" style="display:none">
-        <span id="addGameName" style="font-weight:600"></span>
-        <button class="success" id="addGameConfirmBtn" type="button">添加到游戏列表</button>
-      </div>
     </div>
+
+<dialog class="app-dialog" id="addGameDialog" aria-labelledby="addGameDialogTitle">
+  <div class="app-dialog-head">
+    <h3 id="addGameDialogTitle">添加游戏</h3>
+    <button class="app-icon-button" id="addGameCloseBtn" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="app-dialog-body">
+    <!-- 按游戏名搜香蕉网游戏 → 返回 id 候选 → 点选填入下面的 id 框（不用再去网页查 id） -->
+    <div class="row">
+      <label>搜游戏 <input type="text" id="searchGameKw" placeholder="输入游戏名，如 Genshin / 原神" class="input-game-search"></label>
+      <button class="ghost" id="searchGameBtn" type="button">搜索游戏</button>
+      <span class="status" id="searchGameStatus"></span>
+    </div>
+    <div id="searchGameCandidates" style="display:none"></div>
+    <div class="row">
+      <label>香蕉网游戏 id <input type="number" id="addGameId" placeholder="8552（原神）" class="input-game-id"></label>
+      <button class="primary" id="fetchGameBtn" type="button">获取游戏名</button>
+      <span class="status" id="addGameStatus"></span>
+    </div>
+    <div class="row" id="addGamePreview" style="display:none">
+      <span id="addGameName" style="font-weight:600"></span>
+      <button class="success" id="addGameConfirmBtn" type="button">添加到游戏列表</button>
+    </div>
+  </div>
+</dialog>
 `;
   function mount4() {
     bindSettingsGames();
+    const dialog = $("#addGameDialog");
+    const openButton = $("#addGameOpenBtn");
+    const closeButton = $("#addGameCloseBtn");
+    if (openButton) openButton.addEventListener("click", () => dialog?.showModal());
+    if (closeButton) closeButton.addEventListener("click", () => dialog?.close());
   }
 
   // web/product/sections/default-path.ts
@@ -2806,9 +2874,9 @@ var GameBananaWeb = (() => {
       <!-- 2026-09-02（#16）：未完成任务扫描并入重建索引——重建时顺带扫描，
            找出含 .part 残留 / html 记录文件本地缺失的未下载完 mod，整理成任务 json -->
       <div class="row" style="margin-top:6px">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <label class="toggle-button">
           <input type="checkbox" id="hashRebuildScan" checked>
-          <span>重建时顺带扫描未完成任务（.part 残留 / 文件缺失 → 任务 json）</span>
+          重建时顺带扫描未完成任务（.part 残留 / 文件缺失 → 任务 json）
         </label>
         <span class="status" id="scanIncompleteStatus"></span>
       </div>
@@ -2818,15 +2886,15 @@ var GameBananaWeb = (() => {
            ② 补算 md5：重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
               曾把 /api/task 拖到无响应）⇒ 只在空闲、确实需要时勾 -->
       <div class="row" style="margin-top:6px">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <label class="toggle-button">
           <input type="checkbox" id="hashRebuildHtml">
-          <span>重建时顺带重写 HTML（描述区图片外链本地化；≈6.5ms/目录）</span>
+          重建时顺带重写 HTML（描述区图片外链本地化；≈6.5ms/目录）
         </label>
       </div>
       <div class="row" style="margin-top:6px">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <label class="toggle-button">
           <input type="checkbox" id="hashRebuildMd5">
-          <span>重建时补算图片内容 md5（${icon("alert")} 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）</span>
+          重建时补算图片内容 md5（${icon("alert")} 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）
         </label>
         <span class="status" id="hashRebuildStatus"></span>
       </div>

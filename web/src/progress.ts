@@ -436,12 +436,14 @@ export function rowHtml(item, idx, task, doneMap) {
   const thumb = rowThumb(item, hasFile);
   const ap = activeMap[idx];
   const bar = rowBarState(r, ap);
-  if (ap && ap.speed) statusText += ` ${icon("zap")}${fmtSpeed(ap.speed)}`;
   const barHtml = `<span class="row-bar ${bar.cls}"><span class="row-bar-fill" style="width:${bar.pct}%"></span></span>`;
   const sizeText = rowSizeText(item, r, ap);
   const sizeHtml = sizeText ? `<span class="row-size" title="已下载 / 文件大小">${esc(sizeText)}</span>` : "";
+  // 速度单独成 HTML 片段：不能并进 statusText——statusText 会走 esc，把 SVG 原样显示成源码
+  const speedText = ap && ap.speed ? fmtSpeed(ap.speed) : "";
+  const speedHtml = speedText ? ` <span class="row-speed">${icon("zap")}${esc(speedText)}</span>` : "";
   const statusHtml = rowStatusHtml(cls, statusText);
-  return `<div class="item ${cls}"><span class="icon">${statusIcon}</span><span class="item-name">${esc(item.displayName || item.path || item.url || "")}${barHtml}${sizeHtml}</span><span class="status-text">${statusHtml}${actBtns}</span>${thumb}</div>`;
+  return `<div class="item ${cls}"><span class="icon">${statusIcon}</span><span class="item-name">${esc(item.displayName || item.path || item.url || "")}${barHtml}${sizeHtml}</span><span class="status-text">${statusHtml}${speedHtml}${actBtns}</span>${thumb}</div>`;
 }
 
 // 分组外层 HTML（折叠头 + 行列表）

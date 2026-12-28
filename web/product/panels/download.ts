@@ -7,8 +7,8 @@ export const html = `
   <!-- 2026-09-03：「浏览器插件以前可以选择下载内容比如图片，压缩包，这两项我想给现在的server版本加回去」
        下载页勾选、写入 config.json 全局记住；gif 跟图片；HTML 始终生成不设开关。默认两项都开。 -->
   <div class="row mt">
-    <label><input type="checkbox" id="dlToggleFiles" checked> 压缩包（Mod 文件）</label>
-    <label><input type="checkbox" id="dlToggleImages" checked> 预览图（含 gif）</label>
+    <label class="toggle-button"><input type="checkbox" id="dlToggleFiles" checked>压缩包（Mod 文件）</label>
+    <label class="toggle-button"><input type="checkbox" id="dlToggleImages" checked>预览图（含 gif）</label>
   </div>
   <p class="hint">description.html 始终生成。关掉的一类本次不下；已有文件仍会查重归位。勾选会记住。</p>
   <div class="row mt">

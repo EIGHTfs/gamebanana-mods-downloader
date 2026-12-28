@@ -17,9 +17,9 @@ export const html = `
       <!-- 2026-09-02（#16）：未完成任务扫描并入重建索引——重建时顺带扫描，
            找出含 .part 残留 / html 记录文件本地缺失的未下载完 mod，整理成任务 json -->
       <div class="row" style="margin-top:6px">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <label class="toggle-button">
           <input type="checkbox" id="hashRebuildScan" checked>
-          <span>重建时顺带扫描未完成任务（.part 残留 / 文件缺失 → 任务 json）</span>
+          重建时顺带扫描未完成任务（.part 残留 / 文件缺失 → 任务 json）
         </label>
         <span class="status" id="scanIncompleteStatus"></span>
       </div>
@@ -29,15 +29,15 @@ export const html = `
            ② 补算 md5：重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
               曾把 /api/task 拖到无响应）⇒ 只在空闲、确实需要时勾 -->
       <div class="row" style="margin-top:6px">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <label class="toggle-button">
           <input type="checkbox" id="hashRebuildHtml">
-          <span>重建时顺带重写 HTML（描述区图片外链本地化；≈6.5ms/目录）</span>
+          重建时顺带重写 HTML（描述区图片外链本地化；≈6.5ms/目录）
         </label>
       </div>
       <div class="row" style="margin-top:6px">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <label class="toggle-button">
           <input type="checkbox" id="hashRebuildMd5">
-          <span>重建时补算图片内容 md5（${icon("alert")} 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）</span>
+          重建时补算图片内容 md5（${icon("alert")} 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）
         </label>
         <span class="status" id="hashRebuildStatus"></span>
       </div>
