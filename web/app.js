@@ -176,7 +176,7 @@ var GameBananaWeb = (() => {
     upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
     "folder-open": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1"/><path d="M3 10h18l-1.7 8.6a2 2 0 0 1-2 1.4H6.7a2 2 0 0 1-2-1.4L3 10Z"/>',
-    inbox: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>',
+    code: '<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 4-3 16"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     chart: '<path d="M4 20h16"/><path d="M7 20v-8M12 20V4M17 20v-5"/>',
@@ -229,6 +229,7 @@ var GameBananaWeb = (() => {
   function activate(tab, focus) {
     const bar = tab.closest(".tabbars, .tabs-bar, #tabs") || tab.parentElement;
     const tabs = Array.from((bar || document).querySelectorAll(".tab"));
+    if (bar instanceof HTMLElement) bar.style.setProperty("--active-index", String(Math.max(0, tabs.indexOf(tab))));
     tabs.forEach((t) => {
       const on = t === tab;
       t.classList.toggle("active", on);
@@ -320,7 +321,12 @@ var GameBananaWeb = (() => {
     const btn = $("#themeBtn");
     const isNight = () => document.documentElement.getAttribute("data-theme") === "night";
     const apply = () => {
-      if (btn) btn.innerHTML = icon(isNight() ? "sun" : "moon") + " " + (isNight() ? "白天" : "夜间");
+      const label = isNight() ? "切换到白天模式" : "切换到夜间模式";
+      if (btn) {
+        btn.innerHTML = icon(isNight() ? "sun" : "moon");
+        btn.setAttribute("aria-label", label);
+        btn.title = label;
+      }
       try {
         localStorage.setItem(storageKey, isNight() ? "night" : "day");
       } catch (_) {
@@ -344,6 +350,63 @@ var GameBananaWeb = (() => {
       saveAuthToken("");
       location.href = "/login.html";
     });
+  }
+
+  // web/shared/src/element-prefix.ts
+  var ELEMENT_PREFIX = "app";
+  function elementId(name) {
+    return `${ELEMENT_PREFIX}-${name}`;
+  }
+
+  // web/shared/src/topbar-menu.ts
+  var MOBILE_MEDIA_QUERY = "(max-width: 899px)";
+  function bindTopbarMenu() {
+    const moreButton = $("#" + elementId("more-button"));
+    const menu = $("#" + elementId("bar-menu"));
+    const backdrop = $("#" + elementId("bar-backdrop"));
+    const barInfo = $("#" + elementId("bar-info"));
+    if (!moreButton || !menu) return;
+    const topbarRight = moreButton.parentElement;
+    const topbar = menu.closest(".app-bar");
+    const mobileQuery = window.matchMedia(MOBILE_MEDIA_QUERY);
+    let opened = false;
+    const placeBarInfo = () => {
+      if (!barInfo || !topbarRight) return;
+      if (mobileQuery.matches) {
+        if (barInfo.parentElement !== menu) menu.insertBefore(barInfo, menu.firstElementChild);
+      } else if (barInfo.parentElement !== topbarRight) {
+        topbarRight.insertBefore(barInfo, topbarRight.firstElementChild);
+      }
+    };
+    const setOpened = (nextOpened) => {
+      if (nextOpened === opened) return;
+      opened = nextOpened;
+      menu.classList.toggle("open", nextOpened);
+      if (topbar) topbar.classList.toggle("app-bar-menu-open", nextOpened);
+      moreButton.setAttribute("aria-expanded", nextOpened ? "true" : "false");
+      if (backdrop) backdrop.hidden = !(nextOpened && mobileQuery.matches);
+      if (nextOpened) {
+        const firstFocusable = menu.querySelector("a[href], button:not([disabled])");
+        if (firstFocusable) firstFocusable.focus();
+      } else {
+        moreButton.focus();
+      }
+    };
+    moreButton.addEventListener("click", () => setOpened(!opened));
+    if (backdrop) backdrop.addEventListener("click", () => setOpened(false));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && opened) setOpened(false);
+    });
+    document.addEventListener("click", (event) => {
+      if (!opened || mobileQuery.matches) return;
+      const target = event.target;
+      if (!menu.contains(target) && !moreButton.contains(target)) setOpened(false);
+    });
+    mobileQuery.addEventListener("change", () => {
+      if (opened) setOpened(false);
+      placeBarInfo();
+    });
+    placeBarInfo();
   }
 
   // web/shared/src/settings-container.ts
@@ -393,6 +456,7 @@ var GameBananaWeb = (() => {
     bindTabs();
     bindTheme(manifest2.brand.themeKey || manifest2.brand.prefix + "-theme");
     bindLogout();
+    bindTopbarMenu();
     for (const tab of manifest2.tabs) {
       if (tab.mount) await tab.mount(ctx);
     }
@@ -1676,10 +1740,24 @@ var GameBananaWeb = (() => {
     const id = entry && entry.id || "";
     const p = entry && entry.downloadPath || "";
     div.innerHTML = `
-    <input class="root-game" value="${esc(name)}" readonly style="background:var(--card2);max-width:200px">
-    <input class="root-cn" value="${esc(cn)}" readonly style="background:var(--card2);max-width:90px">
-    <input class="root-id" value="${esc(id)}" readonly style="background:var(--card2);max-width:70px">
-    <input class="root-path" placeholder="下载路径根目录" value="${esc(p)}" style="flex:1">`;
+    <div class="grid-map-field">
+      <span class="grid-map-label">游戏名</span>
+      <input class="root-game" value="${esc(name)}" readonly aria-label="游戏名">
+    </div>
+    <div class="grid-map-field">
+      <span class="grid-map-label">中文名</span>
+      <input class="root-cn" value="${esc(cn)}" readonly aria-label="中文名">
+    </div>
+    <div class="grid-map-field">
+      <span class="grid-map-label">游戏 ID</span>
+      <input class="root-id" value="${esc(id)}" readonly aria-label="游戏 ID">
+    </div>
+    <div class="grid-map-field grid-map-path-field">
+      <span class="grid-map-label">下载目录</span>
+      <div class="grid-map-path">
+        <input class="root-path" placeholder="下载路径根目录" value="${esc(p)}" aria-label="下载目录">
+      </div>
+    </div>`;
     PathPicker.attach(div.querySelector(".root-path"));
     return div;
   }
@@ -2239,7 +2317,7 @@ var GameBananaWeb = (() => {
   <div id="taskMeta"></div>
   <div id="activeList" style="margin-top:6px"></div>
   <div class="row mt">
-    <label>并发数 <input type="number" id="concurrencyInput" min="1" max="32" value="4" style="width:70px"></label>
+    <label>并发数 <input type="number" id="concurrencyInput" min="1" max="32" value="4" class="input-concurrency"></label>
     <button class="ghost" id="concurrencyBtn" type="button">应用</button>
         
     <div class="status" id="concurrencyStatus"></div>
@@ -2276,12 +2354,12 @@ var GameBananaWeb = (() => {
     <label><input type="checkbox" id="filterNsfw" checked> NSFW</label>
   </div>
   <div class="row mt">
-    <label>① 按关键词 <input type="text" id="kwInput" placeholder="输入关键词" style="width:240px"></label>
+    <label>① 按关键词 <input type="text" id="kwInput" placeholder="输入关键词" class="input-keyword"></label>
     <button class="primary" id="kwSearchBtn" type="button">关键词搜索</button>
   </div>
   <div class="row mt">
-    <div style="position:relative">
-      <label>② 按角色 <input type="text" id="kwRoleInput" placeholder="输入过滤" style="width:150px" disabled autocomplete="off" title="从香蕉网获取该游戏角色列表；选中后按该角色的香蕉网分类抓取全部 mod"></label>
+    <div class="combo-anchor">
+      <label>② 按角色 <input type="text" id="kwRoleInput" placeholder="输入过滤" class="input-role" disabled autocomplete="off" title="从香蕉网获取该游戏角色列表；选中后按该角色的香蕉网分类抓取全部 mod"></label>
       <div class="combo-list" id="kwRoleCombo" style="display:none"></div>
     </div>
     <button class="primary" id="roleSearchBtn" type="button">按角色抓取</button>
@@ -2323,7 +2401,10 @@ var GameBananaWeb = (() => {
 <div class="card">
       <h2>游戏下载路径（gamebanana.com.json）</h2>
       <p class="hint">网页设置读取 gamebanana.com.json：游戏名 + 香蕉网 id + 下载目录路径根目录；下载时自动找到游戏对应映射文件（mapping/&lt;游戏名&gt;.json）计算下载路径。${icon("folder-open")} 按钮 = 读取本地选择目录</p>
-      <div id="rootMapRows"></div>
+      <div class="grid-map-head" aria-hidden="true">
+        <span>游戏名</span><span>中文名</span><span>游戏 ID</span><span>下载目录</span>
+      </div>
+      <div id="rootMapRows" class="grid-map-list"></div>
       <div class="row mt">
         <button class="primary" id="saveGamesBtn" type="button">保存下载路径</button>
         <span class="status" id="gamesStatus"></span>
@@ -2333,13 +2414,13 @@ var GameBananaWeb = (() => {
       <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">${icon("plus")} 添加游戏（输入香蕉网 id，游戏名自动获取）</h3>
       <!-- 2026-10-08：按游戏名搜香蕉网游戏 → 返回 id 候选 → 点选填入下面的 id 框（不用再去网页查 id） -->
       <div class="row">
-        <label>搜游戏 <input type="text" id="searchGameKw" placeholder="输入游戏名，如 Genshin / 原神" style="width:220px"></label>
+        <label>搜游戏 <input type="text" id="searchGameKw" placeholder="输入游戏名，如 Genshin / 原神" class="input-game-search"></label>
         <button class="ghost" id="searchGameBtn" type="button">搜索游戏</button>
         <span class="status" id="searchGameStatus"></span>
       </div>
       <div id="searchGameCandidates" style="display:none;margin:6px 0 2px"></div>
       <div class="row">
-        <label>香蕉网游戏 id <input type="number" id="addGameId" placeholder="8552（原神）" style="width:110px"></label>
+        <label>香蕉网游戏 id <input type="number" id="addGameId" placeholder="8552（原神）" class="input-game-id"></label>
         <button class="primary" id="fetchGameBtn" type="button">获取游戏名</button>
         <span class="status" id="addGameStatus"></span>
       </div>
@@ -2669,11 +2750,11 @@ var GameBananaWeb = (() => {
         <label>仓库目录
           <select id="mmAddWarehouse" disabled><option value="">— 请先选择游戏 —</option></select>
         </label>
-        <div style="position:relative">
-          <label>英文名 <input type="text" id="mmAddEn" placeholder="输入过滤" style="width:170px" disabled autocomplete="off"></label>
+        <div class="combo-anchor">
+          <label>英文名 <input type="text" id="mmAddEn" placeholder="输入过滤" class="input-en" disabled autocomplete="off"></label>
           <div class="combo-list" id="mmComboList" style="display:none"></div>
         </div>
-        <label>中文名 <input type="text" id="mmAddZh" placeholder="奥黛塔" style="width:110px" disabled></label>
+        <label>中文名 <input type="text" id="mmAddZh" placeholder="奥黛塔" class="input-zh" disabled></label>
         <button class="primary" id="mmAddBtn" type="button">添加映射</button>
         <button class="ghost" id="mmRefreshChars" type="button" title="从香蕉网重新获取角色列表并保存到 json/role-cache.json（搜索页选角色也用它）">${icon("refresh")} 重新获取角色</button>
         <span class="status" id="mmAddStatus"></span>
@@ -2714,10 +2795,10 @@ var GameBananaWeb = (() => {
       <h2>HTML 反查</h2>
       <p class="hint">输入文件 hash（md5）<b>或图片原始短名</b>（GameBanana 原名），反查它属于哪个 mod。三索引：GameBanana 信息表（hash → 线上 mod 信息）+ 本地表（hash → 实际下载位置）+ HTML 表（GameBanana 原名短名 → mod，扫描全部 description.html）。</p>
       <div class="row">
-        <input type="text" id="hashInput" placeholder="hash 或图片短名" aria-label="hash 或图片短名" style="width:340px">
+        <input type="text" id="hashInput" placeholder="hash 或图片短名" aria-label="hash 或图片短名" class="input-hash">
         <button id="hashQueryBtn" type="button">查询</button>
         <!-- 2026-09-02：重建索引支持选游戏（索引按游戏分文件存 json/index/<游戏名>.json） -->
-        <select id="hashRebuildGame" title="选择要重建索引的游戏（默认全部）" aria-label="要重建索引的游戏" style="max-width:230px">
+        <select id="hashRebuildGame" title="选择要重建索引的游戏（默认全部）" aria-label="要重建索引的游戏" class="select-game">
           <option value="">全部游戏</option>
         </select>
         <button id="hashRebuildBtn" type="button" class="ghost" title="下载了新 mod 后重建索引（启动时也会自动建）；选某游戏则只重建该游戏索引">重建索引</button>
@@ -2754,7 +2835,7 @@ var GameBananaWeb = (() => {
       <div class="row" style="margin-top:6px">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
           <span>进度列表移除方式</span>
-          <select id="taskListRemoval" title="下载列表里已完成的项什么时候消失" style="max-width:320px">
+          <select id="taskListRemoval" title="下载列表里已完成的项什么时候消失" class="select-removal">
             <option value="group">整组完成才一起移除（预览图下完后仍可见）</option>
             <option value="file">每个文件完成即移除</option>
           </select>
@@ -2770,7 +2851,7 @@ var GameBananaWeb = (() => {
       <div id="hashResult"></div>
       <hr style="border:none;border-top:1px dashed var(--border);margin:12px 0">
       <div class="row">
-        <input type="text" id="hashSearchInput" placeholder="按 mod 名 / 作者搜索" aria-label="按 mod 名或作者搜索索引" style="width:340px">
+        <input type="text" id="hashSearchInput" placeholder="按 mod 名 / 作者搜索" aria-label="按 mod 名或作者搜索索引" class="input-hash-search">
         <button id="hashSearchBtn" type="button">搜索</button>
       </div>
       <div class="status" id="hashSearchStatus"></div>

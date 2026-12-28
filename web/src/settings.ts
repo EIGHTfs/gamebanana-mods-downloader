@@ -13,11 +13,26 @@ export function makeRootRow(name, entry) {
   const cn = (entry && entry.cn) || "";
   const id = (entry && entry.id) || "";
   const p = (entry && entry.downloadPath) || "";
+  // 桌面按列排（列头 .grid-map-head 在 games.ts），手机竖排成卡片：每个字段自带 .grid-map-label
   div.innerHTML = `
-    <input class="root-game" value="${esc(name)}" readonly style="background:var(--card2);max-width:200px">
-    <input class="root-cn" value="${esc(cn)}" readonly style="background:var(--card2);max-width:90px">
-    <input class="root-id" value="${esc(id)}" readonly style="background:var(--card2);max-width:70px">
-    <input class="root-path" placeholder="下载路径根目录" value="${esc(p)}" style="flex:1">`;
+    <div class="grid-map-field">
+      <span class="grid-map-label">游戏名</span>
+      <input class="root-game" value="${esc(name)}" readonly aria-label="游戏名">
+    </div>
+    <div class="grid-map-field">
+      <span class="grid-map-label">中文名</span>
+      <input class="root-cn" value="${esc(cn)}" readonly aria-label="中文名">
+    </div>
+    <div class="grid-map-field">
+      <span class="grid-map-label">游戏 ID</span>
+      <input class="root-id" value="${esc(id)}" readonly aria-label="游戏 ID">
+    </div>
+    <div class="grid-map-field grid-map-path-field">
+      <span class="grid-map-label">下载目录</span>
+      <div class="grid-map-path">
+        <input class="root-path" placeholder="下载路径根目录" value="${esc(p)}" aria-label="下载目录">
+      </div>
+    </div>`;
   // 2026-09-02 目录选择统一走 path-picker.js 小模块：一行接入（自动加「选择目录」按钮 + 弹窗绑定）
   PathPicker.attach(div.querySelector(".root-path"));
   return div;

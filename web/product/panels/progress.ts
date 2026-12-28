@@ -21,7 +21,7 @@ export const html = `
   <div id="taskMeta"></div>
   <div id="activeList" style="margin-top:6px"></div>
   <div class="row mt">
-    <label>并发数 <input type="number" id="concurrencyInput" min="1" max="32" value="4" style="width:70px"></label>
+    <label>并发数 <input type="number" id="concurrencyInput" min="1" max="32" value="4" class="input-concurrency"></label>
     <button class="ghost" id="concurrencyBtn" type="button">应用</button>
         
     <div class="status" id="concurrencyStatus"></div>

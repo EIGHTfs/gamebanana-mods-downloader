@@ -15,12 +15,12 @@ export const html = `
     <label><input type="checkbox" id="filterNsfw" checked> NSFW</label>
   </div>
   <div class="row mt">
-    <label>① 按关键词 <input type="text" id="kwInput" placeholder="输入关键词" style="width:240px"></label>
+    <label>① 按关键词 <input type="text" id="kwInput" placeholder="输入关键词" class="input-keyword"></label>
     <button class="primary" id="kwSearchBtn" type="button">关键词搜索</button>
   </div>
   <div class="row mt">
-    <div style="position:relative">
-      <label>② 按角色 <input type="text" id="kwRoleInput" placeholder="输入过滤" style="width:150px" disabled autocomplete="off" title="从香蕉网获取该游戏角色列表；选中后按该角色的香蕉网分类抓取全部 mod"></label>
+    <div class="combo-anchor">
+      <label>② 按角色 <input type="text" id="kwRoleInput" placeholder="输入过滤" class="input-role" disabled autocomplete="off" title="从香蕉网获取该游戏角色列表；选中后按该角色的香蕉网分类抓取全部 mod"></label>
       <div class="combo-list" id="kwRoleCombo" style="display:none"></div>
     </div>
     <button class="primary" id="roleSearchBtn" type="button">按角色抓取</button>

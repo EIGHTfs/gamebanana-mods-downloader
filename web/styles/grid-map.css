@@ -1,4 +1,38 @@
-.grid-map-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+/* 设置页 · 游戏下载路径（gbmd 产品专属）
+   桌面：列头 .grid-map-head + 每行一个游戏；手机（≤899px）：每个游戏一张卡，字段带 .grid-map-label 竖排。 */
+.grid-map-head,
+.grid-map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 84px minmax(0, 1.8fr);
+  gap: var(--space-2);
+  align-items: center;
+}
+.grid-map-head {
+  padding: 8px var(--space-3);
+  background: var(--card2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.grid-map-list { border: 1px solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); }
+/* 还没有配置任何游戏时，空表格连同列头一起隐藏 */
+.grid-map-list:empty { display: none; }
+.grid-map-head:has(+ .grid-map-list:empty) { display: none; }
+.grid-map-row { padding: 8px var(--space-3); }
+.grid-map-row + .grid-map-row { border-top: 1px solid var(--border); }
+.grid-map-row input { width: 100%; min-width: 0; }
+.grid-map-row .root-game,
+.grid-map-row .root-cn,
+.grid-map-row .root-id { background: var(--card2); color: var(--muted); }
+.grid-map-field { min-width: 0; }
+.grid-map-label { display: none; }
+.grid-map-path { display: flex; align-items: center; gap: 6px; }
+.grid-map-path input { flex: 1; min-width: 0; }
+.grid-map-path button { flex: none; width: 36px; min-height: 36px; padding: 0; }
+
 .mm-mis {
   font-size: 13px;
   padding: 4px 8px;
@@ -6,4 +40,23 @@
   border-radius: 6px;
   margin: 4px 0;
   word-break: break-all;
+}
+
+@media (max-width: 899px) {
+  .grid-map-head { display: none; }
+  .grid-map-list { border: 0; border-radius: 0; }
+  .grid-map-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+    align-items: stretch;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    margin-bottom: var(--space-3);
+  }
+  .grid-map-row + .grid-map-row { border-top: 1px solid var(--border); }
+  .grid-map-field { margin-top: var(--space-2); }
+  .grid-map-field:first-child { margin-top: 0; }
+  .grid-map-label { display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+  .grid-map-path button { width: 44px; min-height: 44px; }
 }

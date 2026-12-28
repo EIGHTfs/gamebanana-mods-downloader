@@ -42,11 +42,11 @@ export const html = `
         <label>仓库目录
           <select id="mmAddWarehouse" disabled><option value="">— 请先选择游戏 —</option></select>
         </label>
-        <div style="position:relative">
-          <label>英文名 <input type="text" id="mmAddEn" placeholder="输入过滤" style="width:170px" disabled autocomplete="off"></label>
+        <div class="combo-anchor">
+          <label>英文名 <input type="text" id="mmAddEn" placeholder="输入过滤" class="input-en" disabled autocomplete="off"></label>
           <div class="combo-list" id="mmComboList" style="display:none"></div>
         </div>
-        <label>中文名 <input type="text" id="mmAddZh" placeholder="奥黛塔" style="width:110px" disabled></label>
+        <label>中文名 <input type="text" id="mmAddZh" placeholder="奥黛塔" class="input-zh" disabled></label>
         <button class="primary" id="mmAddBtn" type="button">添加映射</button>
         <button class="ghost" id="mmRefreshChars" type="button" title="从香蕉网重新获取角色列表并保存到 json/role-cache.json（搜索页选角色也用它）">${icon("refresh")} 重新获取角色</button>
         <span class="status" id="mmAddStatus"></span>

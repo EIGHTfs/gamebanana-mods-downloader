@@ -1,8 +1,11 @@
 /* 缩略图灯箱（gbmd 产品专属）：下载进度里的缩略图可点开放大查看。
    通用缩略图样式在 shared/styles/row-thumb.css。 */
 /* 缩略图可点击放大（cursor + hover 高亮，提示可点） */
-.row-thumb-clickable { cursor: zoom-in; transition: border-color .15s, transform .15s; }
-.row-thumb-clickable:hover { border-color: var(--primary); transform: scale(1.04); }
+.row-thumb-clickable { cursor: zoom-in; transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+/* hover 缩放只在真鼠标设备上生效：触屏的 :hover 会卡住不释放 */
+@media (hover: hover) and (pointer: fine) {
+  .row-thumb-clickable:hover { border-color: var(--primary); transform: scale(1.04); }
+}
 
 /* 预览图灯箱（点缩略图放大查看，点遮罩/Esc/滚轮关闭） */
 .lightbox-mask {
