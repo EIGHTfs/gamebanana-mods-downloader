@@ -1,6 +1,7 @@
 // gbmd 的 composition root：声明本产品的 tab / 设置分区 / 品牌 —— 内核 boot(manifest) 按此挂载。
 // 面板与设置分区的 HTML 模板在 ./panels/*、./sections/*（从 index.html 迁出）。
 import type { ProductManifest } from "../shared/src/types.ts";
+import { BRAND } from "./brand.ts";
 import { api } from "../shared/src/api.ts";
 import { $ } from "../shared/src/utils.ts";
 import { setSearchResults } from "../shared/src/state.ts";
@@ -22,7 +23,7 @@ import * as dataSection from "./sections/data.ts";
 
 export const manifest: ProductManifest = {
   id: "gamebanana",
-  brand: { prefix: "GameBanana", title: "GameBanana Mod Downloader", themeKey: "GameBanana-theme" },
+  brand: BRAND,
   tabs: [
     { id: "download", label: "⬇ 下载", html: downloadPanel.html, mount: downloadPanel.mount },
     { id: "progress", label: "📊 下载进度", html: progressPanel.html, mount: progressPanel.mount },
@@ -56,13 +57,13 @@ export const manifest: ProductManifest = {
     try {
       // 恢复显示最近一次搜索结果（重启后恢复显示，不被覆盖）
       const c = await api("/api/search/cache");
-      if (c.cache && c.cache.results && c.cache.results.length) {
+      if (c.ok && c.cache && c.cache.results && c.cache.results.length) {
         setSearchResults(c.cache.results);
         renderSearchResults(true);
       }
       // 恢复「搜索正在后台运行」的状态
       const st = await api("/api/search-status");
-      if (st.task && st.task.status === "running") {
+      if (st.ok && st.task && st.task.status === "running") {
         $("#searchBtn").disabled = true;
         $("#stopSearchBtn").style.display = "inline-block";
         startSearchPoll();

@@ -38,7 +38,7 @@ export function bindBatch() {
     try {
       await persistDownloadToggles();
       const r = await api("/api/download", "POST", { links });
-      if (!r.ok) throw new Error(r.error || "启动失败");
+      if (r.ok !== true) throw new Error(r.error || "启动失败");
       $("#batchStatus").textContent = `已启动后台下载（${links.length} 个 mod），进度见「下载进度」标签`;
       $("#batchStatus").className = "status ok";
       switchTab("progress");

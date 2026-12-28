@@ -50,6 +50,10 @@ var GameBananaWeb = (() => {
     if (t) o.headers = Object.assign({}, o.headers || {}, { Authorization: "Bearer " + t });
     return o;
   }
+  function errorText(r, fallback) {
+    const e = r?.error;
+    return typeof e === "string" && e ? e : fallback;
+  }
   async function api(path, method = "GET", body) {
     const opts = { method, headers: {}, credentials: "same-origin" };
     if (body !== void 0) {
@@ -253,14 +257,14 @@ var GameBananaWeb = (() => {
     };
     try {
       const st = await api("/api/status");
-      if (st.needsSetup) {
+      if (st.ok && st.needsSetup) {
         const w = $("#noPwdWarn");
         if (w) w.style.display = "block";
         const lb = $("#logoutBtn");
         if (lb) lb.style.display = "none";
-      } else if (st.needsAuth) {
+      } else if (st.ok && st.needsAuth) {
         const s = await api("/api/settings");
-        if (!s.ok) {
+        if (s.ok !== true) {
           location.href = "/login.html";
           return ctx;
         }
@@ -279,6 +283,14 @@ var GameBananaWeb = (() => {
     if (manifest2.afterInit) await manifest2.afterInit(ctx);
     return ctx;
   }
+
+  // web/product/brand.ts
+  var PREFIX = "GameBanana";
+  var BRAND = {
+    prefix: PREFIX,
+    title: "GameBanana Mod Downloader",
+    themeKey: `${PREFIX}-theme`
+  };
 
   // web/src/state.ts
   var renderedIds = /* @__PURE__ */ new Set();
@@ -386,7 +398,7 @@ var GameBananaWeb = (() => {
       try {
         await persistDownloadToggles();
         const r = await api("/api/download", "POST", { links });
-        if (!r.ok) throw new Error(r.error || "启动失败");
+        if (r.ok !== true) throw new Error(r.error || "启动失败");
         $("#batchStatus").textContent = `已启动后台下载（${links.length} 个 mod），进度见「下载进度」标签`;
         $("#batchStatus").className = "status ok";
         switchTab("progress");
@@ -488,7 +500,7 @@ var GameBananaWeb = (() => {
         const resEl = $("#searchResult");
         if (resEl) resEl.innerHTML = "";
         const r = await api("/api/search", "POST", { startDate, endDate, contentFilter, games: [game] });
-        if (!r.ok) throw new Error(r.error || "启动失败");
+        if (r.ok !== true) throw new Error(r.error || "启动失败");
         $("#searchStatus").textContent = "搜索中…（后台运行，可切换标签）";
         $("#searchStatus").className = "status";
         $("#stopSearchBtn").style.display = "inline-block";
@@ -525,7 +537,7 @@ var GameBananaWeb = (() => {
         const blob = await r.blob();
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "GameBanana-search-records-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".jsonl";
+        a.download = `${BRAND.prefix}-search-records-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.jsonl`;
         a.click();
         URL.revokeObjectURL(a.href);
         $("#searchStatus").textContent = "已导出搜索记录 JSONL";
@@ -552,9 +564,9 @@ var GameBananaWeb = (() => {
           return;
         }
         const r = await api("/api/search/import", "POST", { json: text });
-        if (!r.ok) throw new Error(r.error || "导入失败");
+        if (r.ok !== true) throw new Error(r.error || "导入失败");
         const c = await api("/api/search/cache");
-        if (c.cache && c.cache.results) {
+        if (c.ok && c.cache && c.cache.results) {
           setSearchResults(c.cache.results);
           renderSearchResults(true);
         }
@@ -586,7 +598,7 @@ var GameBananaWeb = (() => {
     $("#saveSearchBtn").addEventListener("click", async () => {
       try {
         const r = await api("/api/search/save", "POST", { results: searchResults });
-        if (!r.ok) throw new Error(r.error || "保存失败");
+        if (r.ok !== true) throw new Error(r.error || "保存失败");
         $("#searchStatus").textContent = `✅ 已保存 ${r.total} 条到 search_cache.json`;
         $("#searchStatus").className = "status ok";
       } catch (e) {
@@ -609,7 +621,7 @@ var GameBananaWeb = (() => {
       try {
         await persistDownloadToggles();
         const r = await api("/api/download-selected", "POST", { items: selected });
-        if (!r.ok) throw new Error(r.error || "启动失败");
+        if (r.ok !== true) throw new Error(r.error || "启动失败");
         $("#searchStatus").textContent = `已启动后台下载（${selected.length} 个 mod），进度见「下载进度」标签`;
         $("#searchStatus").className = "status ok";
         switchTab("progress");
@@ -633,7 +645,7 @@ var GameBananaWeb = (() => {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const r = await api("/api/keyword-search?q=" + encodeURIComponent(q) + "&game=" + encodeURIComponent(game) + "&perpage=50&max=100");
-        if (!r || !r.ok) throw new Error(r && r.error || "search failed");
+        if (r.ok !== true) throw new Error(r.error || "search failed");
         setSearchResults(r.results || []);
         const wantNormal = $("#filterNormal") ? $("#filterNormal").checked : true;
         const wantNsfw = $("#filterNsfw") ? $("#filterNsfw").checked : true;
@@ -680,8 +692,8 @@ var GameBananaWeb = (() => {
       const st = $("#kwStatus");
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const r = await api("/api/GameBanana-characters?game=" + encodeURIComponent(game));
-          if (!r.ok) throw new Error(r.error || "获取失败");
+          const r = await api(`/api/${BRAND.prefix}-characters?game=` + encodeURIComponent(game));
+          if (r.ok !== true) throw new Error(r.error || "获取失败");
           kwRoleChars = (r.characters || []).map((c) => typeof c === "string" ? c : c.name).filter(Boolean);
           roleInput.placeholder = "输入过滤";
           if (st) setStatus(st, `已加载 ${kwRoleChars.length} 个角色${r.fromCache ? "（缓存）" : ""}（选角色后自动搜索；设置页可手动刷新）`, "ok");
@@ -769,7 +781,7 @@ var GameBananaWeb = (() => {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const r = await api("/api/role-mods?game=" + encodeURIComponent(game) + "&role=" + encodeURIComponent(name) + "&perpage=100");
-          if (!r || !r.ok) throw new Error(r && r.error || "抓取失败");
+          if (r.ok !== true) throw new Error(r.error || "抓取失败");
           setSearchResults(r.results || []);
           const wantNormal = $("#filterNormal") ? $("#filterNormal").checked : true;
           const wantNsfw = $("#filterNsfw") ? $("#filterNsfw").checked : true;
@@ -804,6 +816,7 @@ var GameBananaWeb = (() => {
       inFlight = true;
       try {
         const r = await api("/api/search-status");
+        if (r.ok !== true) return;
         const t = r.task;
         if (!t) return;
         if (t.status === "running") {
@@ -946,7 +959,7 @@ var GameBananaWeb = (() => {
             if (t) renderTask(t);
           } catch (_) {
           }
-        } else showFeedback(r && r.error || "重试失败", "err");
+        } else showFeedback(errorText(r, "重试失败"), "err");
         return;
       }
       const skipBtn = ev.target.closest(".mm-skip-btn");
@@ -959,7 +972,7 @@ var GameBananaWeb = (() => {
             if (t) renderTask(t);
           } catch (_) {
           }
-        } else showFeedback(r && r.error || "跳过失败", "err");
+        } else showFeedback(errorText(r, "跳过失败"), "err");
         return;
       }
     });
@@ -986,11 +999,11 @@ var GameBananaWeb = (() => {
           if (st) setStatus(st, "✅ 并发数已设为 " + r.concurrency, "ok");
           try {
             const t = await api("/api/task");
-            if (t && t.task) renderTask(t.task);
+            if (t.ok && t.task) renderTask(t.task);
           } catch (_) {
           }
         } else {
-          if (st) setStatus(st, "应用失败：" + (r && r.error || "未知错误"), "err");
+          if (st) setStatus(st, "应用失败：" + errorText(r, "未知错误"), "err");
         }
       } catch (e) {
         if (st) setStatus(st, "应用失败：" + (e.message || String(e)), "err");
@@ -1034,7 +1047,7 @@ var GameBananaWeb = (() => {
         if (r && r.ok) applyRm(r.restoreOnly);
         else {
           applyRm(!on);
-          if (rmHint) rmHint.textContent = "保存失败：" + (r && r.error || "未知错误");
+          if (rmHint) rmHint.textContent = "保存失败：" + errorText(r, "未知错误");
         }
       } catch (e) {
         applyRm(!on);
@@ -1053,7 +1066,7 @@ var GameBananaWeb = (() => {
   }
   async function loadTaskView() {
     const r = await api("/api/task");
-    const t = r && r.task;
+    const t = r.ok ? r.task : null;
     if (!t) return null;
     const removalSel = $("#taskListRemoval");
     if (removalSel) {
@@ -1076,7 +1089,6 @@ var GameBananaWeb = (() => {
       merged.items[row.idx] = row.item;
       if (row.result) merged.resultsMap[row.idx] = row.result;
     }
-    merged.openTotal = page && page.total || 0;
     return merged;
   }
   async function refreshTaskView() {
@@ -1110,7 +1122,7 @@ var GameBananaWeb = (() => {
           if (t) renderTask(t);
         } catch (_) {
         }
-      } else showFeedback(r && r.error || "重试失败", "err");
+      } else showFeedback(errorText(r, "重试失败"), "err");
     });
     $("#clearFailBtn").addEventListener("click", async () => {
       const r = await api("/api/skip-all-failed", "POST", {});
@@ -1121,7 +1133,7 @@ var GameBananaWeb = (() => {
           if (t) renderTask(t);
         } catch (_) {
         }
-      } else showFeedback(r && r.error || "清除失败失败", "err");
+      } else showFeedback(errorText(r, "清除失败失败"), "err");
     });
   }
   function showFeedback(msg, type) {
@@ -1468,10 +1480,10 @@ var GameBananaWeb = (() => {
     el.textContent = "检测中…";
     if (btn) btn.disabled = true;
     try {
-      const r = await api("/api/GameBanana-login-status");
+      const r = await api(`/api/${BRAND.prefix}-login-status`);
       updateGameBananaUserBadge(r);
       el.textContent = fmtGameBananaLoginBlock(r);
-      el.className = "login-detect " + (r.warnLevel === "expired" || !r.loggedIn || !r.cookieSet ? "err" : r.warnLevel === "warn" ? "warn" : "ok");
+      el.className = "login-detect " + (r.ok && !(r.warnLevel === "expired" || !r.loggedIn || !r.cookieSet) ? r.warnLevel === "warn" ? "warn" : "ok" : "err");
     } catch (e) {
       el.textContent = "❌ 检测失败: " + (e.message || String(e));
       el.className = "login-detect err";
@@ -1491,22 +1503,22 @@ var GameBananaWeb = (() => {
       el.className = "sub header-stack " + cls;
     };
     try {
-      if (!r) r = await api("/api/GameBanana-login-status");
+      if (!r) r = await api(`/api/${BRAND.prefix}-login-status`);
       const name = r.username || "";
       const remain = fmtGameBananaLoginRemain(r);
       if (!r || !r.cookieSet) {
-        setStack("未配置凭证", "需粘贴 Cookie", "GameBanana-user-err");
+        setStack("未配置凭证", "需粘贴 Cookie", `${BRAND.prefix}-user-err`);
         el.title = "设置页粘贴 GameBanana Cookie（sess+rmc）";
         return;
       }
       if (r.warnLevel === "expired" || !r.loggedIn) {
-        setStack(r.warnLevel === "expired" ? "已过期" : "未登录", remain, "GameBanana-user-err");
+        setStack(r.warnLevel === "expired" ? "已过期" : "未登录", remain, `${BRAND.prefix}-user-err`);
         el.title = r.detail || "GameBanana Cookie 已过期，请重新复制";
       } else if (r.warnLevel === "warn") {
-        setStack(name || "已登录", "⚠️ " + remain, "GameBanana-user-warn");
+        setStack(name || "已登录", "⚠️ " + remain, `${BRAND.prefix}-user-warn`);
         el.title = r.profileUrl || "GameBanana 已登录用户";
       } else {
-        setStack(name || "已登录", remain, "GameBanana-user-ok");
+        setStack(name || "已登录", remain, `${BRAND.prefix}-user-ok`);
         el.title = r.profileUrl || "GameBanana 已登录用户";
       }
     } catch (_) {
@@ -1550,7 +1562,7 @@ var GameBananaWeb = (() => {
       });
       try {
         const r = await api("/api/games", "POST", { games });
-        if (!r.ok) throw new Error(r.error || "保存失败");
+        if (r.ok !== true) throw new Error(r.error || "保存失败");
         window.__games = r.games;
         renderGamesRows();
         $("#gamesStatus").textContent = "已保存到 json/gamebanana.com.json";
@@ -1571,8 +1583,8 @@ var GameBananaWeb = (() => {
       setStatus(st, "搜索中…", "");
       box.style.display = "none";
       try {
-        const r = await api("/api/GameBanana-search-games?q=" + encodeURIComponent(q) + "&perpage=10");
-        if (!r.ok) throw new Error(r.error || "搜索失败");
+        const r = await api(`/api/${BRAND.prefix}-search-games?q=` + encodeURIComponent(q) + "&perpage=10");
+        if (r.ok !== true) throw new Error(r.error || "搜索失败");
         const list = r.candidates || [];
         if (!list.length) {
           setStatus(st, "没有匹配的游戏", "err");
@@ -1603,8 +1615,8 @@ var GameBananaWeb = (() => {
       }
       setStatus(st, "获取中…", "");
       try {
-        const r = await api("/api/GameBanana-game-info?id=" + id);
-        if (!r.ok) throw new Error(r.error || "获取失败");
+        const r = await api(`/api/${BRAND.prefix}-game-info?id=` + id);
+        if (r.ok !== true) throw new Error(r.error || "获取失败");
         window.__addGameInfo = r.info;
         $("#addGameName").textContent = `游戏名：${r.info.name}（香蕉网 id ${id}）`;
         $("#addGamePreview").style.display = "flex";
@@ -1622,7 +1634,7 @@ var GameBananaWeb = (() => {
       games[info.name] = { id: info.id, cn: info.name, downloadPath: "" };
       try {
         const r = await api("/api/games", "POST", { games });
-        if (!r.ok) throw new Error(r.error || "添加失败");
+        if (r.ok !== true) throw new Error(r.error || "添加失败");
         window.__games = r.games;
         renderGamesRows();
         st.textContent = `已添加「${info.name}」（下载路径请在下方填写后保存）`;
@@ -1644,7 +1656,7 @@ var GameBananaWeb = (() => {
       };
       try {
         const r = await api("/api/settings", "POST", payload);
-        if (!r.ok) throw new Error(r.error || "保存失败");
+        if (r.ok !== true) throw new Error(r.error || "保存失败");
         setSettings(r.settings);
         const cookieEl = $("#cookieInput");
         if (cookieEl) {
@@ -1664,7 +1676,7 @@ var GameBananaWeb = (() => {
       const v = ($("#defaultDownloadPath").value || "").trim();
       try {
         const r = await api("/api/settings", "POST", { defaultDownloadPath: v });
-        if (!r.ok) throw new Error(r.error || "保存失败");
+        if (r.ok !== true) throw new Error(r.error || "保存失败");
         setSettings(r.settings);
         setStatus(st, "已保存默认下载位置" + (v ? `：${v}` : "（已清空，未配置游戏下载将报错提示）"), "ok");
       } catch (e) {
@@ -1686,7 +1698,7 @@ var GameBananaWeb = (() => {
     out.innerHTML = "";
     try {
       const r = await api("/api/scan-incomplete", "POST", {});
-      if (!r.ok) throw new Error(r.error || "扫描失败");
+      if (r.ok !== true) throw new Error(r.error || "扫描失败");
       lastScanTaskJson = r.taskJson;
       const list = r.taskJson && r.taskJson.tasks || [];
       setStatus(st, `✅ 发现 ${r.count} 个未完成任务（${r.links.length} 个可下载链接）`, "ok");
@@ -1710,11 +1722,11 @@ var GameBananaWeb = (() => {
       const links = lastScanTaskJson.tasks.map((t) => t.url || t.modId).filter(Boolean);
       try {
         const rr = await api("/api/scan-incomplete/download", "POST", { links });
-        if (!rr.ok) throw new Error(rr.error || "加入失败");
+        if (rr.ok !== true) throw new Error(rr.error || "加入失败");
         setStatus(st, `✅ 已将 ${rr.count || links.length} 个未完成任务加入下载队列`, "ok");
         try {
           const t = await api("/api/task");
-          if (t && t.task) renderTask(t.task);
+          if (t.ok && t.task) renderTask(t.task);
         } catch (_) {
         }
       } catch (e) {
@@ -1733,7 +1745,7 @@ var GameBananaWeb = (() => {
       const st = $("#taskJsonStatus");
       try {
         const r = await api("/api/task/export");
-        if (!r.ok) throw new Error(r.error || "导出失败");
+        if (r.ok !== true) throw new Error(r.error || "导出失败");
         downloadJsonFile(r.taskJson, `下载任务-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`);
         setStatus(st, `✅ 已导出 ${r.taskJson.count} 个任务链接`, "ok");
       } catch (e) {
@@ -1751,11 +1763,11 @@ var GameBananaWeb = (() => {
         try {
           const text = await f.text();
           const r = await api("/api/task/import", "POST", { json: text });
-          if (!r.ok) throw new Error(r.error || "导入失败");
+          if (r.ok !== true) throw new Error(r.error || "导入失败");
           setStatus(st, `✅ 已导入 ${r.imported} 个链接加入下载队列`, "ok");
           try {
             const t = await api("/api/task");
-            if (t && t.task) renderTask(t.task);
+            if (t.ok && t.task) renderTask(t.task);
           } catch (_) {
           }
         } catch (e) {
@@ -1779,7 +1791,7 @@ var GameBananaWeb = (() => {
       }
       try {
         const r = await api("/api/change-password", "POST", { oldPassword: old, password: pwd });
-        if (!r.ok) throw new Error(r.error || "修改失败");
+        if (r.ok !== true) throw new Error(r.error || "修改失败");
         $("#pwdStatus").textContent = "密码已修改";
         $("#pwdStatus").className = "status ok";
         $("#newPwd").value = "";
@@ -1806,7 +1818,7 @@ var GameBananaWeb = (() => {
         const blob = await r.blob();
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "GameBanana-userdata-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".zip";
+        a.download = `${BRAND.prefix}-userdata-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.zip`;
         a.click();
         URL.revokeObjectURL(a.href);
         st.textContent = "✅ 已导出用户数据 zip（含全部清单文件）";
@@ -1834,8 +1846,8 @@ var GameBananaWeb = (() => {
         });
         if (!b64) throw new Error("读取文件失败");
         const r = await api("/api/data/import", "POST", { data: b64 });
-        if (!r.ok) throw new Error(r.error || "导入失败");
-        st.textContent = `✅ 导入完成：恢复 ${r.restored.length} 个文件，跳过 ${r.skipped.length} 个` + (r.note ? "。" + r.note : "");
+        if (r.ok !== true) throw new Error(r.error || "导入失败");
+        st.textContent = `✅ 导入完成：恢复 ${r.restored.length} 个文件，跳过 ${r.skipped.length} 个`;
         st.className = "status ok";
       } catch (e) {
         st.textContent = "导入失败: " + (e && e.message || e);
@@ -1857,7 +1869,7 @@ var GameBananaWeb = (() => {
       st.textContent = "查询中…";
       try {
         const r = await api("/api/hash-query?hash=" + encodeURIComponent(h));
-        if (!r.ok) throw new Error(r.error || "查询失败");
+        if (r.ok !== true) throw new Error(r.error || "查询失败");
         if (!r.found) {
           st.textContent = "未找到（试试：压缩包 GameBanana 页面 MD5 / 图片原始短名，或先「重建索引」）";
           st.className = "status err";
@@ -1879,7 +1891,7 @@ var GameBananaWeb = (() => {
             }
             try {
               const rr = await api("/api/download", "POST", { links: [r.mod.url] });
-              if (!rr.ok) throw new Error(rr.error || "提交失败");
+              if (rr.ok !== true) throw new Error(rr.error || "提交失败");
               if (ds) {
                 setStatus(ds, "✅ 已加入下载（见「下载进度」页）", "ok");
               }
@@ -1916,16 +1928,16 @@ var GameBananaWeb = (() => {
           html: !!($("#hashRebuildHtml") && $("#hashRebuildHtml").checked),
           md5: !!($("#hashRebuildMd5") && $("#hashRebuildMd5").checked)
         });
-        if (!r.ok) throw new Error(r.error || "启动失败");
+        if (r.ok !== true) throw new Error(r.error || "启动失败");
         const doScan = !!($("#hashRebuildScan") && $("#hashRebuildScan").checked);
         const poll = async () => {
           const s = await api("/api/hash-index-status");
-          if (s && s.running) {
+          if (s.ok && s.running) {
             setTimeout(poll, 1500);
             return;
           }
-          const gInfo = s && s.games && s.games[game] || null;
-          st.textContent = game ? `✅ 「${game}」索引已重建：GameBanana 表 ${gInfo ? gInfo.GameBanana : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条` : "✅ 索引已重建：GameBanana 表 " + (s ? s.GameBanana : "?") + " 条，本地表 " + (s ? s.local : "?") + " 条（" + (s ? s.htmls : "?") + " 个 HTML）";
+          const gInfo = s.ok && s.games && s.games[game] || null;
+          st.textContent = game ? `✅ 「${game}」索引已重建：GameBanana 表 ${gInfo ? gInfo.GameBanana : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条` : "✅ 索引已重建：GameBanana 表 " + (s.ok ? s.GameBanana : "?") + " 条，本地表 " + (s.ok ? s.local : "?") + " 条";
           st.className = "status ok";
           if (doScan) {
             try {
@@ -1964,7 +1976,7 @@ var GameBananaWeb = (() => {
       st.textContent = "搜索中…";
       try {
         const r = await api("/api/hash-index-search?q=" + encodeURIComponent(q));
-        if (!r.ok) throw new Error(r.error || "搜索失败");
+        if (r.ok !== true) throw new Error(r.error || "搜索失败");
         if (!r.count) {
           st.textContent = "GameBanana 表中无匹配（试试其他关键词，或先「重建索引」覆盖全部已下载 mod）";
           st.className = "status";
@@ -1982,7 +1994,7 @@ var GameBananaWeb = (() => {
             btn.textContent = "提交中…";
             try {
               const rr = await api("/api/download", "POST", { links: [btn.dataset.dl] });
-              if (!rr.ok) throw new Error(rr.error || "提交失败");
+              if (rr.ok !== true) throw new Error(rr.error || "提交失败");
               btn.textContent = "✅ 已加入下载";
             } catch (e) {
               btn.textContent = "失败: " + e.message;
@@ -2005,6 +2017,7 @@ var GameBananaWeb = (() => {
   async function loadSettings() {
     try {
       const r = await api("/api/settings");
+      if (r.ok !== true) throw new Error(r.error);
       setSettings(r.settings);
       const defPathEl = $("#defaultDownloadPath");
       if (defPathEl && settings.defaultDownloadPath) defPathEl.value = settings.defaultDownloadPath || "";
@@ -2227,8 +2240,8 @@ var GameBananaWeb = (() => {
     st.className = "status";
     const d = await api("/api/merge-roles", "POST", { dryRun: true, game });
     const el = $("#mmMergePlan");
-    if (!d || !d.ok) {
-      setStatus(st, "失败: " + (d && d.error || "未知"), "err");
+    if (!d || d.ok !== true) {
+      setStatus(st, "失败: " + errorText(d, "未知"), "err");
       return;
     }
     setMergePlan(d.merged || []);
@@ -2246,8 +2259,8 @@ var GameBananaWeb = (() => {
     st.textContent = "合并中…";
     st.className = "status";
     const d = await api("/api/merge-roles", "POST", { dryRun: false, game });
-    if (!d || !d.ok) {
-      setStatus(st, "失败: " + (d && d.error || "未知"), "err");
+    if (!d || d.ok !== true) {
+      setStatus(st, "失败: " + errorText(d, "未知"), "err");
       return;
     }
     st.textContent = `合并完成：${(d.merged || []).length} 个目录，${(d.skipped || []).length} 跳过，${(d.trashed || []).length} 进回收站`;
@@ -2266,8 +2279,8 @@ var GameBananaWeb = (() => {
     st.className = "status";
     const d = await api("/api/cleanup-empty-dirs", "POST", { dryRun: true, game });
     const el = $("#mmEmptyPlan");
-    if (!d || !d.ok) {
-      setStatus(st, "失败: " + (d && d.error || "未知"), "err");
+    if (!d || d.ok !== true) {
+      setStatus(st, "失败: " + errorText(d, "未知"), "err");
       return;
     }
     setEmptyPlan(d.cleared || []);
@@ -2289,8 +2302,8 @@ var GameBananaWeb = (() => {
     st.textContent = "清空中…";
     st.className = "status";
     const d = await api("/api/cleanup-empty-dirs", "POST", { dryRun: false, game });
-    if (!d || !d.ok) {
-      setStatus(st, "失败: " + (d && d.error || "未知"), "err");
+    if (!d || d.ok !== true) {
+      setStatus(st, "失败: " + errorText(d, "未知"), "err");
       return;
     }
     st.textContent = `已清空：${(d.cleared || []).length} 个，跳过 ${(d.skipped || []).length} 个（已进 .trash 可恢复）`;
@@ -2332,8 +2345,8 @@ var GameBananaWeb = (() => {
       zh.value = "";
       wh.innerHTML = '<option value="">— 加载中 —</option>';
       try {
-        const r = await api("/api/GameBanana-warehouses?game=" + encodeURIComponent(game));
-        if (!r.ok) throw new Error(r.error || "获取失败");
+        const r = await api(`/api/${BRAND.prefix}-warehouses?game=` + encodeURIComponent(game));
+        if (r.ok !== true) throw new Error(r.error || "获取失败");
         wh.innerHTML = '<option value="">— 请选择仓库 —</option>' + (r.warehouses || []).map((w) => `<option value="${esc(w.name)}">${esc(w.name)}${w.type === "characters" && w.from ? "（来自" + esc(w.from) + "）" : ""}${w.local && w.type !== "characters" ? "（" + esc(w.local) + "）" : ""}</option>`).join("");
         loadGameBananaCharacters();
       } catch (e) {
@@ -2422,7 +2435,7 @@ var GameBananaWeb = (() => {
       }
       try {
         const r = await api("/api/mapping/add-role", "POST", { game, en, zh });
-        if (!r.ok) throw new Error(r.error || "添加失败");
+        if (r.ok !== true) throw new Error(r.error || "添加失败");
         if (st) setStatus(st, `已添加：${en} → ${zh}（已写入 mapping/${game}.json）`, "ok");
         $("#mmAddEn").value = "";
         $("#mmAddZh").value = "";
@@ -2438,11 +2451,11 @@ var GameBananaWeb = (() => {
     if (st) {
       setStatus(st, force ? "从香蕉网重新获取角色列表…" : "加载角色列表…", "");
     }
-    const qs = "/api/GameBanana-characters?game=" + encodeURIComponent(game) + (force ? "&refresh=1" : "");
+    const qs = `/api/${BRAND.prefix}-characters?game=` + encodeURIComponent(game) + (force ? "&refresh=1" : "");
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const r = await api(qs);
-        if (!r.ok) throw new Error(r.error || "获取失败");
+        if (r.ok !== true) throw new Error(r.error || "获取失败");
         window.__GameBananaChars = (r.characters || []).map((c) => typeof c === "string" ? c : c.name).filter(Boolean);
         if (st) {
           st.textContent = force ? `已重新获取并保存 ${window.__GameBananaChars.length} 个角色（json/role/<游戏名>.json，含分类网址）` : `已加载 ${window.__GameBananaChars.length} 个角色${r.fromCache ? "（缓存）" : "（新获取）"}（英文名输入时过滤选择）`;
@@ -2674,7 +2687,7 @@ var GameBananaWeb = (() => {
   // web/product/manifest.ts
   var manifest = {
     id: "gamebanana",
-    brand: { prefix: "GameBanana", title: "GameBanana Mod Downloader", themeKey: "GameBanana-theme" },
+    brand: BRAND,
     tabs: [
       { id: "download", label: "⬇ 下载", html, mount },
       { id: "progress", label: "📊 下载进度", html: html2, mount: mount2 },
@@ -2709,12 +2722,12 @@ var GameBananaWeb = (() => {
       updateGameBananaUserBadge();
       try {
         const c = await api("/api/search/cache");
-        if (c.cache && c.cache.results && c.cache.results.length) {
+        if (c.ok && c.cache && c.cache.results && c.cache.results.length) {
           setSearchResults(c.cache.results);
           renderSearchResults(true);
         }
         const st = await api("/api/search-status");
-        if (st.task && st.task.status === "running") {
+        if (st.ok && st.task && st.task.status === "running") {
           $("#searchBtn").disabled = true;
           $("#stopSearchBtn").style.display = "inline-block";
           startSearchPoll();

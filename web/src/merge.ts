@@ -1,7 +1,8 @@
 import { emptyPlan, mergePlan, setEmptyPlan, setMergePlan } from "./state.ts";
 import { $, diffArrow, esc, setStatus } from "../shared/src/utils.ts";
-import { api } from "../shared/src/api.ts";
+import { api, errorText } from "../shared/src/api.ts";
 import { showFeedback } from "./progress.ts";
+import { BRAND } from "../product/brand.ts";
 
 export async function mergeRolesPreview() {
   const game = $("#mmGameSelect").value;
@@ -11,7 +12,7 @@ export async function mergeRolesPreview() {
   st.className = "status";
   const d = await api("/api/merge-roles", "POST", { dryRun: true, game });
   const el = $("#mmMergePlan");
-  if (!d || !d.ok) { setStatus(st, "失败: " + ((d && d.error) || "未知"), "err"); return; }
+  if (!d || d.ok !== true) { setStatus(st, "失败: " + errorText(d, "未知"), "err"); return; }
   setMergePlan(d.merged || []);
   st.textContent = `发现 ${d.groups} 组可合并角色目录（${mergePlan.length} 个将归一到标准「英文 – 中文」，变体目录并入标准目录）`;
   st.className = "status ok";
@@ -27,7 +28,7 @@ export async function mergeRolesRun() {
   st.textContent = "合并中…";
   st.className = "status";
   const d = await api("/api/merge-roles", "POST", { dryRun: false, game });
-  if (!d || !d.ok) { setStatus(st, "失败: " + ((d && d.error) || "未知"), "err"); return; }
+  if (!d || d.ok !== true) { setStatus(st, "失败: " + errorText(d, "未知"), "err"); return; }
   st.textContent = `合并完成：${(d.merged || []).length} 个目录，${(d.skipped || []).length} 跳过，${(d.trashed || []).length} 进回收站`;
   st.className = "status ok";
   $("#mmMergePlan").innerHTML = "";
@@ -44,7 +45,7 @@ export async function emptyDirsPreview() {
   st.className = "status";
   const d = await api("/api/cleanup-empty-dirs", "POST", { dryRun: true, game });
   const el = $("#mmEmptyPlan");
-  if (!d || !d.ok) { setStatus(st, "失败: " + ((d && d.error) || "未知"), "err"); return; }
+  if (!d || d.ok !== true) { setStatus(st, "失败: " + errorText(d, "未知"), "err"); return; }
   setEmptyPlan(d.cleared || []);
   st.textContent = `发现 ${emptyPlan.length} 个空文件夹（空壳/仅含HTML，预览见下）`;
   st.className = "status ok";
@@ -64,7 +65,7 @@ export async function emptyDirsRun() {
   st.textContent = "清空中…";
   st.className = "status";
   const d = await api("/api/cleanup-empty-dirs", "POST", { dryRun: false, game });
-  if (!d || !d.ok) { setStatus(st, "失败: " + ((d && d.error) || "未知"), "err"); return; }
+  if (!d || d.ok !== true) { setStatus(st, "失败: " + errorText(d, "未知"), "err"); return; }
   st.textContent = `已清空：${(d.cleared || []).length} 个，跳过 ${(d.skipped || []).length} 个（已进 .trash 可恢复）`;
   st.className = "status ok";
   $("#mmEmptyPlan").innerHTML = "";
@@ -105,8 +106,8 @@ export function bindMappingGameSelect() {
     en.disabled = true; zh.disabled = true; en.value = ""; zh.value = "";
     wh.innerHTML = '<option value="">— 加载中 —</option>';
     try {
-      const r = await api("/api/GameBanana-warehouses?game=" + encodeURIComponent(game));
-      if (!r.ok) throw new Error(r.error || "获取失败");
+      const r = await api(`/api/${BRAND.prefix}-warehouses?game=` + encodeURIComponent(game));
+      if (r.ok !== true) throw new Error(r.error || "获取失败");
       wh.innerHTML = '<option value="">— 请选择仓库 —</option>' +
         (r.warehouses || []).map((w) =>
           `<option value="${esc(w.name)}">${esc(w.name)}${w.type === "characters" && w.from ? "（来自" + esc(w.from) + "）" : ""}${w.local && w.type !== "characters" ? "（" + esc(w.local) + "）" : ""}</option>`).join("");
@@ -170,7 +171,7 @@ export function bindMappingAdd() {
     if (!game || !en || !zh) { if (st) setStatus(st, "请选择游戏并填写英文名/中文名", "err"); return; }
     try {
       const r = await api("/api/mapping/add-role", "POST", { game, en, zh });
-      if (!r.ok) throw new Error(r.error || "添加失败");
+      if (r.ok !== true) throw new Error(r.error || "添加失败");
       if (st) setStatus(st, `已添加：${en} → ${zh}（已写入 mapping/${game}.json）`, "ok");
       $("#mmAddEn").value = "";
       $("#mmAddZh").value = "";
@@ -187,11 +188,11 @@ export async function loadGameBananaCharacters(force = false) {
   const st = $("#mmAddStatus");
   if (!game) return;
   if (st) { setStatus(st, force ? "从香蕉网重新获取角色列表…" : "加载角色列表…", ""); }
-  const qs = "/api/GameBanana-characters?game=" + encodeURIComponent(game) + (force ? "&refresh=1" : "");
+  const qs = `/api/${BRAND.prefix}-characters?game=` + encodeURIComponent(game) + (force ? "&refresh=1" : "");
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await api(qs);
-      if (!r.ok) throw new Error(r.error || "获取失败");
+      if (r.ok !== true) throw new Error(r.error || "获取失败");
       // 2026-10-08：角色缓存改为对象数组 [{name,url}]，设置页下拉只需要名字（兼容旧格式）
       window.__GameBananaChars = (r.characters || []).map((c) => (typeof c === "string" ? c : c.name)).filter(Boolean);
       if (st) {

@@ -1,5 +1,5 @@
 import { $, setStatus, showToast } from "../shared/src/utils.ts";
-import { api } from "../shared/src/api.ts";
+import { api, errorText } from "../shared/src/api.ts";
 import { loadTaskView, renderTask, showFeedback } from "./progress.ts";
 import { openLightbox } from "./lightbox.ts";
 
@@ -35,7 +35,7 @@ export function bindRowActionDelegation() {
       // 2026-09-01 修复（问题：单任务重试变成全部重试）——行级按钮只重试这一项
       const r = await api("/api/task/retry-failed", "POST", { url: retryBtn.dataset.url || "", path: retryBtn.dataset.path || "" });
       if (r && r.ok) { if (r.message) showFeedback(r.message, "ok"); try { const t = await loadTaskView(); if (t) renderTask(t); } catch (_) {} }
-      else showFeedback((r && r.error) || "重试失败", "err");
+      else showFeedback(errorText(r, "重试失败"), "err");
       return;
     }
     const skipBtn = ev.target.closest(".mm-skip-btn");
@@ -43,7 +43,7 @@ export function bindRowActionDelegation() {
       ev.preventDefault();
       const r = await api("/api/skip", "POST", { url: skipBtn.dataset.url, path: skipBtn.dataset.path });
       if (r && r.ok) { try { const t = await loadTaskView(); if (t) renderTask(t); } catch (_) {} }
-      else showFeedback((r && r.error) || "跳过失败", "err");
+      else showFeedback(errorText(r, "跳过失败"), "err");
       return;
     }
   });
@@ -69,10 +69,10 @@ export function bindConcurrencyControl() {
         // 立即拉最新任务刷新显示
         try {
           const t = await api("/api/task");
-          if (t && t.task) renderTask(t.task);
+          if (t.ok && t.task) renderTask(t.task);
         } catch (_) {}
       } else {
-        if (st) setStatus(st, "应用失败：" + ((r && r.error) || "未知错误"), "err");
+        if (st) setStatus(st, "应用失败：" + errorText(r, "未知错误"), "err");
       }
     } catch (e) {
       if (st) setStatus(st, "应用失败：" + (e.message || String(e)), "err");
@@ -111,7 +111,7 @@ export function bindRestoreMode() {
     try {
       const r = await api("/api/task/restore-mode", "POST", { enabled: on });
       if (r && r.ok) applyRm(r.restoreOnly);
-      else { applyRm(!on); if (rmHint) rmHint.textContent = "保存失败：" + ((r && r.error) || "未知错误"); }
+      else { applyRm(!on); if (rmHint) rmHint.textContent = "保存失败：" + errorText(r, "未知错误"); }
     } catch (e) {
       applyRm(!on);
       if (rmHint) rmHint.textContent = "保存失败：" + (e.message || String(e));

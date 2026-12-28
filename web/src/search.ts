@@ -7,6 +7,7 @@ import { switchTab } from "../shared/src/tabs.ts";
 import { persistDownloadToggles } from "./download.ts";
 import { rowHtml } from "./progress.ts";
 import { loadGameBananaCharacters, renderCombo } from "./merge.ts";
+import { BRAND } from "../product/brand.ts";
 
 export function bindSearch() {
   bindSearchDates();
@@ -73,7 +74,7 @@ export function bindSearchStart() {
       const resEl = $("#searchResult");
       if (resEl) resEl.innerHTML = "";
       const r = await api("/api/search", "POST", { startDate, endDate, contentFilter, games: [game] });
-      if (!r.ok) throw new Error(r.error || "启动失败");
+      if (r.ok !== true) throw new Error(r.error || "启动失败");
       $("#searchStatus").textContent = "搜索中…（后台运行，可切换标签）";
       $("#searchStatus").className = "status";
       $("#stopSearchBtn").style.display = "inline-block";
@@ -114,7 +115,7 @@ export function bindSearchExport() {
       const blob = await r.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "GameBanana-search-records-" + new Date().toISOString().slice(0, 10) + ".jsonl";
+      a.download = `${BRAND.prefix}-search-records-${new Date().toISOString().slice(0, 10)}.jsonl`;
       a.click();
       URL.revokeObjectURL(a.href);
       $("#searchStatus").textContent = "已导出搜索记录 JSONL";
@@ -139,10 +140,10 @@ export function bindSearchImport() {
       // 搜索记录导出就是 JSONL：原文交给服务端解析（不在浏览器 JSON.parse —— JSONL 整体不是合法 JSON）。
       //   服务端同时兼容旧的 JSON 文件（数组 / {results:[…]} / {records:[…]}）。
       const r = await api("/api/search/import", "POST", { json: text });
-      if (!r.ok) throw new Error(r.error || "导入失败");
+      if (r.ok !== true) throw new Error(r.error || "导入失败");
       // 刷新显示：重新拉取合并后的 cache
       const c = await api("/api/search/cache");
-      if (c.cache && c.cache.results) { setSearchResults(c.cache.results); renderSearchResults(true); }   // 载入缓存 = 新结果集 → 全量重建
+      if (c.ok && c.cache && c.cache.results) { setSearchResults(c.cache.results); renderSearchResults(true); }   // 载入缓存 = 新结果集 → 全量重建
       $("#searchStatus").textContent = `✅ 导入完成：新增 ${r.added} 条，覆盖 ${r.replaced} 条，当前共 ${r.total} 条`;
       $("#searchStatus").className = "status";
     } catch (e) {
@@ -180,7 +181,7 @@ export function bindSearchSave() {
   $("#saveSearchBtn").addEventListener("click", async () => {
     try {
       const r = await api("/api/search/save", "POST", { results: searchResults });
-      if (!r.ok) throw new Error(r.error || "保存失败");
+      if (r.ok !== true) throw new Error(r.error || "保存失败");
       $("#searchStatus").textContent = `✅ 已保存 ${r.total} 条到 search_cache.json`;
       $("#searchStatus").className = "status ok";
     } catch (e) {
@@ -206,7 +207,7 @@ export function bindSearchDownloadSelected() {
     try {
       await persistDownloadToggles();
       const r = await api("/api/download-selected", "POST", { items: selected });
-      if (!r.ok) throw new Error(r.error || "启动失败");
+      if (r.ok !== true) throw new Error(r.error || "启动失败");
       $("#searchStatus").textContent = `已启动后台下载（${selected.length} 个 mod），进度见「下载进度」标签`;
       $("#searchStatus").className = "status ok";
       switchTab("progress");
@@ -226,7 +227,7 @@ export async function keywordSearch() {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const r = await api("/api/keyword-search?q=" + encodeURIComponent(q) + "&game=" + encodeURIComponent(game) + "&perpage=50&max=100");
-      if (!r || !r.ok) throw new Error((r && r.error) || "search failed");
+      if (r.ok !== true) throw new Error(r.error || "search failed");
       setSearchResults(r.results || []);
       // 2026-08-31：关键词搜索也按 普通/NSFW 筛选（与时间搜索共用筛选）
       const wantNormal = $("#filterNormal") ? $("#filterNormal").checked : true;
@@ -267,8 +268,8 @@ export function bindKeywordSearch() {
     const st = $("#kwStatus");
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const r = await api("/api/GameBanana-characters?game=" + encodeURIComponent(game));
-        if (!r.ok) throw new Error(r.error || "获取失败");
+        const r = await api(`/api/${BRAND.prefix}-characters?game=` + encodeURIComponent(game));
+        if (r.ok !== true) throw new Error(r.error || "获取失败");
         // 2026-10-08：角色缓存改为对象数组 [{name,url}]，这里只取名字（兼容旧的字符串数组）
         kwRoleChars = (r.characters || []).map((c) => (typeof c === "string" ? c : c.name)).filter(Boolean);
         roleInput.placeholder = "输入过滤";
@@ -322,7 +323,7 @@ export function bindKeywordSearch() {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const r = await api("/api/role-mods?game=" + encodeURIComponent(game) + "&role=" + encodeURIComponent(name) + "&perpage=100");
-        if (!r || !r.ok) throw new Error((r && r.error) || "抓取失败");
+        if (r.ok !== true) throw new Error(r.error || "抓取失败");
         setSearchResults(r.results || []);
         // 与时间搜索共用「普通/NSFW」筛选
         const wantNormal = $("#filterNormal") ? $("#filterNormal").checked : true;
@@ -355,6 +356,7 @@ export function startSearchPoll() {
     inFlight = true;
     try {
       const r = await api("/api/search-status");
+      if (r.ok !== true) return;   // 失败响应无 task，按原逻辑（t 为空）直接返回
       const t = r.task;
       if (!t) return;
       if (t.status === "running") {

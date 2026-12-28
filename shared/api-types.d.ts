@@ -1197,4 +1197,177 @@ export type ApiPostAutoUpdateRestartResponse = {
   message: string;
 };
 
-// 以上：$defs 38 个 + 端点 200 响应 60 个
+// ─── 路由表（供 web 端 api() 泛型收窄；非 JSON 响应端点不入表） ───
+export interface ApiRoutes {
+  "/api/change-password": {
+    POST: ApiPostChangePasswordResponse;
+  };
+  "/api/login": {
+    POST: ApiPostLoginResponse;
+  };
+  "/api/logout": {
+    POST: ApiPostLogoutResponse;
+  };
+  "/api/settings": {
+    GET: ApiGetSettingsResponse;
+    POST: ApiPostSettingsResponse;
+  };
+  "/api/io": {
+    GET: ApiGetIoResponse;
+  };
+  "/api/status": {
+    GET: ApiGetStatusResponse;
+    POST: ApiPostStatusResponse;
+  };
+  "/api/GameBanana-login-status": {
+    GET: ApiGetGameBananaLoginStatusResponse;
+  };
+  "/api/cred": {
+    GET: ApiGetCredResponse;
+  };
+  "/api/games": {
+    GET: ApiGetGamesResponse;
+    POST: ApiPostGamesResponse;
+  };
+  "/api/mapping": {
+    GET: ApiGetMappingResponse;
+  };
+  "/api/mapping/add-role": {
+    POST: ApiPostMappingAddRoleResponse;
+  };
+  "/api/GameBanana-characters": {
+    GET: ApiGetGameBananaCharactersResponse;
+  };
+  "/api/GameBanana-search-games": {
+    GET: ApiGetGameBananaSearchGamesResponse;
+  };
+  "/api/GameBanana-game-info": {
+    GET: ApiGetGameBananaGameInfoResponse;
+  };
+  "/api/GameBanana-warehouses": {
+    GET: ApiGetGameBananaWarehousesResponse;
+  };
+  "/api/keyword-search": {
+    GET: ApiGetKeywordSearchResponse;
+  };
+  "/api/role-mods": {
+    GET: ApiGetRoleModsResponse;
+  };
+  "/api/search": {
+    POST: ApiPostSearchResponse;
+  };
+  "/api/search-status": {
+    GET: ApiGetSearchStatusResponse;
+  };
+  "/api/search/stop": {
+    POST: ApiPostSearchStopResponse;
+  };
+  "/api/search/cache": {
+    GET: ApiGetSearchCacheResponse;
+  };
+  "/api/search/clear": {
+    POST: ApiPostSearchClearResponse;
+  };
+  "/api/search/import": {
+    POST: ApiPostSearchImportResponse;
+  };
+  "/api/search/save": {
+    POST: ApiPostSearchSaveResponse;
+  };
+  "/api/download": {
+    POST: ApiPostDownloadResponse;
+  };
+  "/api/receive": {
+    POST: ApiPostReceiveResponse;
+  };
+  "/api/download-selected": {
+    POST: ApiPostDownloadSelectedResponse;
+  };
+  "/api/task": {
+    GET: ApiGetTaskResponse;
+  };
+  "/api/task/items": {
+    GET: ApiGetTaskItemsResponse;
+  };
+  "/api/task/done": {
+    GET: ApiGetTaskDoneResponse;
+  };
+  "/api/task/pause": {
+    POST: ApiPostTaskPauseResponse;
+  };
+  "/api/task/resume": {
+    POST: ApiPostTaskResumeResponse;
+  };
+  "/api/task/stop": {
+    POST: ApiPostTaskStopResponse;
+  };
+  "/api/task/retry-failed": {
+    POST: ApiPostTaskRetryFailedResponse;
+  };
+  "/api/task/concurrency": {
+    POST: ApiPostTaskConcurrencyResponse;
+  };
+  "/api/task/restore-mode": {
+    POST: ApiPostTaskRestoreModeResponse;
+    GET: ApiGetTaskRestoreModeResponse;
+  };
+  "/api/task/export": {
+    GET: ApiGetTaskExportResponse;
+  };
+  "/api/task/import": {
+    POST: ApiPostTaskImportResponse;
+  };
+  "/api/skip": {
+    POST: ApiPostSkipResponse;
+  };
+  "/api/skip-all-failed": {
+    POST: ApiPostSkipAllFailedResponse;
+  };
+  "/api/scan-incomplete": {
+    POST: ApiPostScanIncompleteResponse;
+  };
+  "/api/scan-incomplete/download": {
+    POST: ApiPostScanIncompleteDownloadResponse;
+  };
+  "/api/hash-query": {
+    GET: ApiGetHashQueryResponse;
+  };
+  "/api/hash-index-status": {
+    GET: ApiGetHashIndexStatusResponse;
+  };
+  "/api/hash-rebuild": {
+    POST: ApiPostHashRebuildResponse;
+  };
+  "/api/hash-index-search": {
+    GET: ApiGetHashIndexSearchResponse;
+  };
+  "/api/browse": {
+    GET: ApiGetBrowseResponse;
+  };
+  "/api/data/import": {
+    POST: ApiPostDataImportResponse;
+  };
+  "/api/merge-roles": {
+    POST: ApiPostMergeRolesResponse;
+  };
+  "/api/cleanup-empty-dirs": {
+    POST: ApiPostCleanupEmptyDirsResponse;
+  };
+  "/api/auto-update/status": {
+    GET: ApiGetAutoUpdateStatusResponse;
+  };
+  "/api/auto-update/config": {
+    POST: ApiPostAutoUpdateConfigResponse;
+  };
+  "/api/auto-update/check": {
+    POST: ApiPostAutoUpdateCheckResponse;
+  };
+  "/api/auto-update/apply": {
+    POST: ApiPostAutoUpdateApplyResponse;
+  };
+  "/api/auto-update/restart": {
+    POST: ApiPostAutoUpdateRestartResponse;
+  };
+}
+
+// 以上：$defs 38 个 + 端点 200 响应 60 个 + 路由 55 条

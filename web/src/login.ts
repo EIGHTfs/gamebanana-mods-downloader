@@ -1,5 +1,6 @@
 import { $ } from "../shared/src/utils.ts";
 import { api } from "../shared/src/api.ts";
+import { BRAND } from "../product/brand.ts";
 
 export function fmtGameBananaLoginRemain(r) {
   if (!r || r.remainingDays == null) return "";
@@ -44,10 +45,13 @@ export async function checkGameBananaLoginStatus() {
   el.textContent = "检测中…";
   if (btn) btn.disabled = true;
   try {
-    const r = await api("/api/GameBanana-login-status");
+    const r = await api(`/api/${BRAND.prefix}-login-status`);
     updateGameBananaUserBadge(r);
     el.textContent = fmtGameBananaLoginBlock(r);
-    el.className = "login-detect " + (r.warnLevel === "expired" || !r.loggedIn || !r.cookieSet ? "err" : (r.warnLevel === "warn" ? "warn" : "ok"));
+    // 失败响应没有 warnLevel/loggedIn/cookieSet：按原先读 undefined 的结果（判为 err）处理
+    el.className = "login-detect " + (r.ok && !(r.warnLevel === "expired" || !r.loggedIn || !r.cookieSet)
+      ? (r.warnLevel === "warn" ? "warn" : "ok")
+      : "err");
   } catch (e) {
     el.textContent = "❌ 检测失败: " + (e.message || String(e));
     el.className = "login-detect err";
@@ -71,23 +75,23 @@ export async function updateGameBananaUserBadge(r = null) {
     el.className = "sub header-stack " + cls;
   };
   try {
-    if (!r) r = await api("/api/GameBanana-login-status");
+    if (!r) r = await api(`/api/${BRAND.prefix}-login-status`);
     const name = r.username || "";
     const remain = fmtGameBananaLoginRemain(r);
     // 顶部两行：第一行用户名（加粗样式），第二行剩余天数（嵌套 span 只填文本）
     if (!r || !r.cookieSet) {
-      setStack("未配置凭证", "需粘贴 Cookie", "GameBanana-user-err");
+      setStack("未配置凭证", "需粘贴 Cookie", `${BRAND.prefix}-user-err`);
       el.title = "设置页粘贴 GameBanana Cookie（sess+rmc）";
       return;
     }
     if (r.warnLevel === "expired" || !r.loggedIn) {
-      setStack(r.warnLevel === "expired" ? "已过期" : "未登录", remain, "GameBanana-user-err");
+      setStack(r.warnLevel === "expired" ? "已过期" : "未登录", remain, `${BRAND.prefix}-user-err`);
       el.title = r.detail || "GameBanana Cookie 已过期，请重新复制";
     } else if (r.warnLevel === "warn") {
-      setStack(name || "已登录", "⚠️ " + remain, "GameBanana-user-warn");
+      setStack(name || "已登录", "⚠️ " + remain, `${BRAND.prefix}-user-warn`);
       el.title = r.profileUrl || "GameBanana 已登录用户";
     } else {
-      setStack(name || "已登录", remain, "GameBanana-user-ok");
+      setStack(name || "已登录", remain, `${BRAND.prefix}-user-ok`);
       el.title = r.profileUrl || "GameBanana 已登录用户";
     }
   } catch (_) {

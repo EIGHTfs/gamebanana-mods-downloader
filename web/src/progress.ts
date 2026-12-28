@@ -2,7 +2,7 @@ import { settings, taskPollTimer, setTaskPollTimer } from "../shared/src/state.t
 import { __renderTaskCache } from "./state.ts";
 import { $, esc, fmtSize, fmtSpeed } from "../shared/src/utils.ts";
 import { typeIcon, typeLabel } from "./utils.ts";
-import { api } from "../shared/src/api.ts";
+import { api, errorText } from "../shared/src/api.ts";
 import { bindConcurrencyControl, bindRestoreMode, bindRowActionDelegation } from "./interactions.ts";
 
 export function bindProgress() {
@@ -20,7 +20,7 @@ export function bindProgress() {
 
 export async function loadTaskView() {
   const r = await api("/api/task");
-  const t = r && r.task;
+  const t = r.ok ? r.task : null;
   if (!t) return null;
   // 2026-10-12：列表移除方式跟随设置 ——
   //   "group"（默认）= 整组完成才一起移除：该 mod 还有未完成项时，已完成项（含预览图）仍留在列表
@@ -44,7 +44,6 @@ export async function loadTaskView() {
     merged.items[row.idx] = row.item;
     if (row.result) merged.resultsMap[row.idx] = row.result;
   }
-  merged.openTotal = (page && page.total) || 0;
   return merged;
 }
 
@@ -77,13 +76,13 @@ export function bindTaskControlButtons() {
   $("#retryBtn").addEventListener("click", async () => {
     const r = await api("/api/task/retry-failed", "POST", {});
     if (r && r.ok) { if (r.message) showFeedback(r.message, "ok"); try { const t = await loadTaskView(); if (t) renderTask(t); } catch (_) {} }
-    else showFeedback((r && r.error) || "重试失败", "err");
+    else showFeedback(errorText(r, "重试失败"), "err");
   });
   // 2026-08-26 加回：一键清除下载失败（失败项标记跳过，前端立即消失）
   $("#clearFailBtn").addEventListener("click", async () => {
     const r = await api("/api/skip-all-failed", "POST", {});
     if (r && r.ok) { if (r.skipped > 0 && r.message) showFeedback(r.message, "ok"); try { const t = await loadTaskView(); if (t) renderTask(t); } catch (_) {} }
-    else showFeedback((r && r.error) || "清除失败失败", "err");
+    else showFeedback(errorText(r, "清除失败失败"), "err");
   });
 }
 

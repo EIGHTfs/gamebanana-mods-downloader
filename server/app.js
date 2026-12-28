@@ -39,29 +39,6 @@ if (process.argv.includes("--set-password")) {
   process.exit(0);
 }
 
-// ---------- 静态 HTML 资源版本注入 ----------
-// 升级页面版本号（mtime）而不要求用户强刷网页；/vendor/ 与外部 URL 跳过。
-function injectAssetVersion(html, publicDir) {
-  return String(html).replace(
-    /(<(?:link|script)\b[^>]*(?:href|src)=["'])([^"']+\.(?:css|js))(\?[^"']*)?(["'][^>]*>)/gi,
-    function (_, pre, url, query, post) {
-      if (/^(https?:)?\/\//i.test(url) || url.indexOf("/vendor/") >= 0) return pre + url + (query || "") + post;
-      const rel = url.replace(/^\//, "");
-      const file = path.join(publicDir, rel);
-      let v = "";
-      try {
-        // mtimeMs 是 13 位毫秒时间戳，不能用 |0（32 位会溢出成负数），取整即可
-        if (fs.existsSync(file)) v = String(Math.floor(fs.statSync(file).mtimeMs));
-      } catch (_) { /* 文件不存在则不追加版本号 */ }
-      if (!v) return pre + url + (query || "") + post;
-      let q = String(query || "");
-      if (/[?&]v=/.test(q)) q = q.replace(/([?&])v=[^&]*/, "$1v=" + v);
-      else q = (q ? q + "&" : "?") + "v=" + v;
-      return pre + url + q + post;
-    }
-  );
-}
-
 // ---------- 油猴脚本分发 ----------
 // 顶部「📥 油猴脚本」入口：inline 让 Tampermonkey/Violentmonkey 自动弹安装/更新
 const USERSCRIPT_NAMES = ["/userscript.user.js", "/gamebanana-cookie-userscript.user.js"];
@@ -124,8 +101,6 @@ async function main() {
     setupPath: "/setup.html",
     // 未设密码时把首页导向首次设置页
     needsSetup: () => !cfg.readConfig().passwordHash,
-    // HTML 资源版本注入
-    transformHtml: (html) => injectAssetVersion(html, PUBLIC_DIR),
     onReady: async (port) => {
       downloader.restorePendingTask();
       search.restorePendingQuery();

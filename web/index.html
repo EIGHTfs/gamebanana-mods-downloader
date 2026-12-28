@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme-key="GameBanana-theme">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="shared/styles/themes/night.css">
 <link rel="stylesheet" href="shared/styles/base.css">
 <link rel="stylesheet" href="shared/styles/topbar.css">
-<link rel="stylesheet" href="styles/topbar-badge.css">
+<link rel="stylesheet" href="shared/styles/topbar-badge.css">
 <link rel="stylesheet" href="shared/styles/login-detect.css">
 <link rel="stylesheet" href="shared/styles/components.css">
 <link rel="stylesheet" href="shared/styles/result-list.css">
@@ -17,7 +17,8 @@
 <link rel="stylesheet" href="shared/styles/task-list.css">
 <link rel="stylesheet" href="shared/styles/auth.css">
 <link rel="stylesheet" href="shared/styles/modal.css">
-<link rel="stylesheet" href="styles/row-thumb.css">
+<link rel="stylesheet" href="shared/styles/row-thumb.css">
+<link rel="stylesheet" href="styles/lightbox.css">
 <link rel="stylesheet" href="shared/styles/mobile.css">
 <link rel="stylesheet" href="shared/styles/combo.css">
 <link rel="stylesheet" href="shared/styles/toast.css">
@@ -25,7 +26,7 @@
 <link rel="stylesheet" href="shared/styles/hud.css">
 <link rel="stylesheet" href="styles/mod-group.css">
 <link rel="stylesheet" href="styles/grid-map.css">
-<script src="js/theme-init.js"></script>
+<script src="shared/js/theme-init.js"></script>
 </head>
 <body>
 <header>
@@ -43,8 +44,8 @@
       <span id="serverClock"></span>
     </span>
 <a class="btn ghost hbtn" href="/gamebanana-cookie-userscript.user.js" id="btn-userscript" title="安装/更新油猴脚本：点击页面右下角 🍌 复制完整 Cookie（含 HttpOnly）并一键发送到服务器" style="text-decoration:none"><span class="hbtn-icon">📥</span><span class="hbtn-txt">油猴脚本</span></a>
-<!-- 2026-10-12：按《模板化标准手册》第 1 章 §2.② 去掉手写 ?v= —— serve 端已 Cache-Control: no-store
-     （浏览器永不缓存，每次点都拉最新），且手写版本号必然漂移（此处曾写 4.4.1 而元数据已 4.5.0）。 -->
+<!-- 静态资源不写 ?v=：服务端对 html/js/css 一律 Cache-Control: no-cache, no-store, must-revalidate，
+     浏览器每次都会拉最新文件；手写版本号只会漂移。 -->
     <button class="ghost" id="themeBtn" type="button" title="切换白天/夜间模式">🌙 夜间</button>
     <button class="ghost" id="logoutBtn" type="button">退出登录</button>
   </div>
@@ -69,8 +70,7 @@
 <script src="components/search-date-range.js"></script>
 <script src="shared/components/auto-update-settings.js"></script>
 <script src="app.js"></script>
-<!-- 版本参数已自动化：fragment-assembler 装配时按脚本内容 hash 自动加 ?v=（见
-     fragment-assembler.js versionizeScripts），这里不用手写。 -->
+<!-- 资源版本参数：由服务端 no-cache 策略保证即时生效，页面不写版本号。 -->
 <!-- 目录选择弹窗（设置页「读取本地选择」下载路径） -->
 <div class="modal-mask" id="browseMask" style="display:none">
   <div class="modal">

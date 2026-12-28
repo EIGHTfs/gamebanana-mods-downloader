@@ -4,6 +4,7 @@ import { downloadJsonFile } from "./utils.ts";
 import { api, withAuth } from "../shared/src/api.ts";
 import { renderTask } from "./progress.ts";
 import { checkGameBananaLoginStatus, updateGameBananaUserBadge } from "./login.ts";
+import { BRAND } from "../product/brand.ts";
 
 export function makeRootRow(name, entry) {
   const div = document.createElement("div");
@@ -50,7 +51,7 @@ export function bindSettingsGames() {
     });
     try {
       const r = await api("/api/games", "POST", { games });
-      if (!r.ok) throw new Error(r.error || "保存失败");
+      if (r.ok !== true) throw new Error(r.error || "保存失败");
       window.__games = r.games;
       renderGamesRows();
       $("#gamesStatus").textContent = "已保存到 json/gamebanana.com.json";
@@ -69,8 +70,8 @@ export function bindSettingsGames() {
     setStatus(st, "搜索中…", "");
     box.style.display = "none";
     try {
-      const r = await api("/api/GameBanana-search-games?q=" + encodeURIComponent(q) + "&perpage=10");
-      if (!r.ok) throw new Error(r.error || "搜索失败");
+      const r = await api(`/api/${BRAND.prefix}-search-games?q=` + encodeURIComponent(q) + "&perpage=10");
+      if (r.ok !== true) throw new Error(r.error || "搜索失败");
       const list = r.candidates || [];
       if (!list.length) { setStatus(st, "没有匹配的游戏", "err"); return; }
       box.innerHTML = list.map((c) =>
@@ -95,8 +96,8 @@ export function bindSettingsGames() {
     if (!id || id <= 0) { setStatus(st, "请输入香蕉网游戏 id", "err"); return; }
     setStatus(st, "获取中…", "");
     try {
-      const r = await api("/api/GameBanana-game-info?id=" + id);
-      if (!r.ok) throw new Error(r.error || "获取失败");
+      const r = await api(`/api/${BRAND.prefix}-game-info?id=` + id);
+      if (r.ok !== true) throw new Error(r.error || "获取失败");
       window.__addGameInfo = r.info;
       $("#addGameName").textContent = `游戏名：${r.info.name}（香蕉网 id ${id}）`;
       $("#addGamePreview").style.display = "flex";
@@ -114,7 +115,7 @@ export function bindSettingsGames() {
     games[info.name] = { id: info.id, cn: info.name, downloadPath: "" };
     try {
       const r = await api("/api/games", "POST", { games });
-      if (!r.ok) throw new Error(r.error || "添加失败");
+      if (r.ok !== true) throw new Error(r.error || "添加失败");
       window.__games = r.games;
       renderGamesRows();
       st.textContent = `已添加「${info.name}」（下载路径请在下方填写后保存）`;
@@ -139,7 +140,7 @@ export function bindSettingsCookie() {
     };
     try {
       const r = await api("/api/settings", "POST", payload);
-      if (!r.ok) throw new Error(r.error || "保存失败");
+      if (r.ok !== true) throw new Error(r.error || "保存失败");
       setSettings(r.settings);
       const cookieEl = $("#cookieInput");
       if (cookieEl) {
@@ -159,7 +160,7 @@ export function bindSettingsCookie() {
     const v = ($("#defaultDownloadPath").value || "").trim();
     try {
       const r = await api("/api/settings", "POST", { defaultDownloadPath: v });
-      if (!r.ok) throw new Error(r.error || "保存失败");
+      if (r.ok !== true) throw new Error(r.error || "保存失败");
       setSettings(r.settings);
       setStatus(st, "已保存默认下载位置" + (v ? `：${v}` : "（已清空，未配置游戏下载将报错提示）"), "ok");
     } catch (e) {
@@ -184,7 +185,7 @@ async function runScanIncomplete() {
   out.innerHTML = "";
   try {
     const r = await api("/api/scan-incomplete", "POST", {});
-    if (!r.ok) throw new Error(r.error || "扫描失败");
+    if (r.ok !== true) throw new Error(r.error || "扫描失败");
     lastScanTaskJson = r.taskJson;
     const list = (r.taskJson && r.taskJson.tasks) || [];
     setStatus(st, `✅ 发现 ${r.count} 个未完成任务（${r.links.length} 个可下载链接）`, "ok");
@@ -216,9 +217,9 @@ export function bindSettingsScanIncomplete() {
     const links = lastScanTaskJson.tasks.map((t) => t.url || t.modId).filter(Boolean);
     try {
       const rr = await api("/api/scan-incomplete/download", "POST", { links });
-      if (!rr.ok) throw new Error(rr.error || "加入失败");
+      if (rr.ok !== true) throw new Error(rr.error || "加入失败");
       setStatus(st, `✅ 已将 ${rr.count || links.length} 个未完成任务加入下载队列`, "ok");
-      try { const t = await api("/api/task"); if (t && t.task) renderTask(t.task); } catch (_) { /* 刷新任务失败 */ }
+      try { const t = await api("/api/task"); if (t.ok && t.task) renderTask(t.task); } catch (_) { /* 刷新任务失败 */ }
     } catch (e) {
       setStatus(st, "加入下载失败: " + e.message, "err");
     }
@@ -238,7 +239,7 @@ export function bindSettingsTaskIO() {
     const st = $("#taskJsonStatus");
     try {
       const r = await api("/api/task/export");
-      if (!r.ok) throw new Error(r.error || "导出失败");
+      if (r.ok !== true) throw new Error(r.error || "导出失败");
       downloadJsonFile(r.taskJson, `下载任务-${new Date().toISOString().slice(0, 10)}.json`);
       setStatus(st, `✅ 已导出 ${r.taskJson.count} 个任务链接`, "ok");
     } catch (e) {
@@ -256,9 +257,9 @@ export function bindSettingsTaskIO() {
       try {
         const text = await f.text();
         const r = await api("/api/task/import", "POST", { json: text });
-        if (!r.ok) throw new Error(r.error || "导入失败");
+        if (r.ok !== true) throw new Error(r.error || "导入失败");
         setStatus(st, `✅ 已导入 ${r.imported} 个链接加入下载队列`, "ok");
-        try { const t = await api("/api/task"); if (t && t.task) renderTask(t.task); } catch (_) { /* 刷新任务失败 */ }
+        try { const t = await api("/api/task"); if (t.ok && t.task) renderTask(t.task); } catch (_) { /* 刷新任务失败 */ }
       } catch (e) {
         setStatus(st, "导入失败: " + e.message, "err");
       } finally {
@@ -280,7 +281,7 @@ export function bindSettingsSecurity() {
     if (pwd.length < 4) { $("#pwdStatus").textContent = "密码至少 4 位"; return; }
     try {
       const r = await api("/api/change-password", "POST", { oldPassword: old, password: pwd });
-      if (!r.ok) throw new Error(r.error || "修改失败");
+      if (r.ok !== true) throw new Error(r.error || "修改失败");
       $("#pwdStatus").textContent = "密码已修改";
       $("#pwdStatus").className = "status ok";
       $("#newPwd").value = "";
@@ -301,7 +302,7 @@ export function bindSettingsSecurity() {
       const blob = await r.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "GameBanana-userdata-" + new Date().toISOString().slice(0, 10) + ".zip";
+      a.download = `${BRAND.prefix}-userdata-${new Date().toISOString().slice(0, 10)}.zip`;
       a.click();
       URL.revokeObjectURL(a.href);
       st.textContent = "✅ 已导出用户数据 zip（含全部清单文件）";
@@ -327,8 +328,8 @@ export function bindSettingsSecurity() {
       });
       if (!b64) throw new Error("读取文件失败");
       const r = await api("/api/data/import", "POST", { data: b64 });
-      if (!r.ok) throw new Error(r.error || "导入失败");
-      st.textContent = `✅ 导入完成：恢复 ${r.restored.length} 个文件，跳过 ${r.skipped.length} 个` + (r.note ? "。" + r.note : "");
+      if (r.ok !== true) throw new Error(r.error || "导入失败");
+      st.textContent = `✅ 导入完成：恢复 ${r.restored.length} 个文件，跳过 ${r.skipped.length} 个`;
       st.className = "status ok";
     } catch (e) {
       st.textContent = "导入失败: " + (e && e.message || e);
@@ -350,7 +351,7 @@ export function bindSettingsHashQuery() {
     st.textContent = "查询中…";
     try {
       const r = await api("/api/hash-query?hash=" + encodeURIComponent(h));
-      if (!r.ok) throw new Error(r.error || "查询失败");
+      if (r.ok !== true) throw new Error(r.error || "查询失败");
       if (!r.found) {
         st.textContent = "未找到（试试：压缩包 GameBanana 页面 MD5 / 图片原始短名，或先「重建索引」）";
         st.className = "status err";
@@ -380,7 +381,7 @@ export function bindSettingsHashQuery() {
           if (ds) { setStatus(ds, "已提交下载…", ""); }
           try {
             const rr = await api("/api/download", "POST", { links: [r.mod.url] });
-            if (!rr.ok) throw new Error(rr.error || "提交失败");
+            if (rr.ok !== true) throw new Error(rr.error || "提交失败");
             if (ds) { setStatus(ds, "✅ 已加入下载（见「下载进度」页）", "ok"); }
             dlBtn.disabled = true;
           } catch (e) {
@@ -413,15 +414,15 @@ export function bindSettingsHashQuery() {
         html: !!($("#hashRebuildHtml") && $("#hashRebuildHtml").checked),
         md5: !!($("#hashRebuildMd5") && $("#hashRebuildMd5").checked),
       });
-      if (!r.ok) throw new Error(r.error || "启动失败");
+      if (r.ok !== true) throw new Error(r.error || "启动失败");
       const doScan = !!($("#hashRebuildScan") && $("#hashRebuildScan").checked);
       const poll = async () => {
         const s = await api("/api/hash-index-status");
-        if (s && s.running) { setTimeout(poll, 1500); return; }
-        const gInfo = (s && s.games && s.games[game]) || null;
+        if (s.ok && s.running) { setTimeout(poll, 1500); return; }
+        const gInfo = (s.ok && s.games && s.games[game]) || null;
         st.textContent = game
           ? `✅ 「${game}」索引已重建：GameBanana 表 ${gInfo ? gInfo.GameBanana : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条`
-          : "✅ 索引已重建：GameBanana 表 " + (s ? s.GameBanana : "?") + " 条，本地表 " + (s ? s.local : "?") + " 条（" + (s ? s.htmls : "?") + " 个 HTML）";
+          : "✅ 索引已重建：GameBanana 表 " + (s.ok ? s.GameBanana : "?") + " 条，本地表 " + (s.ok ? s.local : "?") + " 条";
         st.className = "status ok";
         if (doScan) { try { await runScanIncomplete(); } catch (_) { /* 扫描失败 */ } }
       };
@@ -455,7 +456,7 @@ export function bindSettingsHashSearch() {
     st.textContent = "搜索中…";
     try {
       const r = await api("/api/hash-index-search?q=" + encodeURIComponent(q));
-      if (!r.ok) throw new Error(r.error || "搜索失败");
+      if (r.ok !== true) throw new Error(r.error || "搜索失败");
       if (!r.count) {
         st.textContent = "GameBanana 表中无匹配（试试其他关键词，或先「重建索引」覆盖全部已下载 mod）";
         st.className = "status";
@@ -480,7 +481,7 @@ export function bindSettingsHashSearch() {
           btn.textContent = "提交中…";
           try {
             const rr = await api("/api/download", "POST", { links: [btn.dataset.dl] });
-            if (!rr.ok) throw new Error(rr.error || "提交失败");
+            if (rr.ok !== true) throw new Error(rr.error || "提交失败");
             btn.textContent = "✅ 已加入下载";
           } catch (e) { btn.textContent = "失败: " + e.message; btn.disabled = false; }
         });
@@ -511,6 +512,7 @@ export function bindSettings() {
 export async function loadSettings() {
   try {
     const r = await api("/api/settings");
+    if (r.ok !== true) throw new Error(r.error);   // 失败抛给下面的 catch（与原先读到 undefined 后报错的行为一致）
     setSettings(r.settings);
     // 2026-09-02 回填默认下载位置（#17）
     const defPathEl = $("#defaultDownloadPath");
