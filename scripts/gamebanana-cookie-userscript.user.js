@@ -56,23 +56,21 @@
     const SRV_LIST_KEY = "GameBananaCred_server_list";
 
 /* ============================================================
- * Iwara 下载助手（油猴）
+ * GameBanana 下载助手（油猴）
  *
  * 职责分工：
- *   0. Iwara 是 SPA：脚本只在整页刷新时注入一次。UI 挂在 <html> 上，
- *      换视频/换页不重建、不重拉账号（账号缓存 5 分钟）
- *   1. 点右下角图标立刻弹出面板（同步，不读 Cookie、不发请求）
- *   2. 后台 GET {服务器}/api/account-check
- *      - 能读到 = 服务器在线
- *      - 返回的用户名/id/到期提醒就是网页「检测登录状态」那串
- *   3. 服务器已登录：面板只留「发送视频 + 账号信息」，不展示本机 Cookie/Token
- *   4. 服务器没有凭证：才 GM_cookie 采集，POST /api/settings 回传保存
- *   5. 发送视频：只 POST /api/receive { url }，服务器自己解析下载，不读 Cookie
+ *   0. UI 挂在 <html> 上，后台定时确认悬浮球还在，换页不被站点重渲染剥掉
+ *   1. 点右下角 🍌 立刻弹出面板（同步，不读 Cookie、不发请求）
+ *   2. 读本机 Cookie：GM_cookie 优先（含 HttpOnly 的 sess / rmc），
+ *      不可用时退回 document.cookie，并在状态里说明原因
+ *   3. 服务器管理：保存多个服务器地址与访问密码，登录拿到会话后同步本地凭证与 UA
+ *   4. 「📤 发送到服务器」把当前 mod 页链接 POST 给 /api/receive，由服务器自行解析下载
+ *   5. 「🔄 注入登录态到浏览器」把服务器保存的 Cookie 用 GM_cookie.set 逐域写回
  *
  * 读取 HttpOnly cookie 需要 GM_cookie API。Tampermonkey 官方文档写明
  * 「httpOnly cookies are supported at the BETA versions of Tampermonkey only」——
- * 即正式版拿不到 sess / cf_clearance，必须用 BETA 版或 Violentmonkey。
- * 用 document.cookie 兜底只能读到非 HttpOnly 项，缺 sess 的串写回服务端会让登录永久失效。
+ * 即正式版拿不到 sess / rmc，必须用 BETA 版或 Violentmonkey。
+ * 用 document.cookie 兜底只能读到非 HttpOnly 项，缺 sess 的串写回服务端会让登录失效。
  * ============================================================ */
 
     function ls(key) { try { return localStorage.getItem(key) || ""; } catch (_) { return ""; } }
@@ -178,8 +176,8 @@
     }
 
     /** 读本机 Cookie：GM_cookie 优先（含 HttpOnly 项），不可用时回退 document.cookie。
-     *  【差异取优合并】到期计算取 iwara 侧（cf_clearance > 各 cookie 最早到期 > token exp），
-     *  诊断文案取 GameBanana 侧（diag 说明为什么读不到：未装 GM_cookie / 未授权 / 返回 0 个），
+     *  到期计算按「cf_clearance > 各 cookie 最早到期 > token exp」取最长有效值，
+     *  诊断文案说明为什么读不到：未装 GM_cookie / 未授权 / 返回 0 个。
      *  这样「读不到」时用户能直接看到原因，而不是只看到一段空文本。 */
     function readCookieGM() {
         return new Promise((resolve) => {
@@ -249,7 +247,7 @@
                         try {
                             const hdrs = r.responseHeaders || "";
                             // 会话 cookie 名可能带项目前缀（如 <项目>_session —— 同机多项目各用一名，
-                            // 避免 iwara/GameBanana/gallery 互相覆盖会话）。这里连名字一起取，存完整 name=value，
+                            // 避免各项目的会话互相覆盖）。这里连名字一起取，存完整 name=value，
                             // 后续请求头直接可用；同时兼容旧的无前缀 session。
                             const m = hdrs.match(/Set-Cookie:\s*([A-Za-z0-9_-]*session)=([^;\s]+)/i);
                             if (m) setCookie = m[1] + "=" + m[2];
@@ -415,7 +413,7 @@
             const value = item.slice(eq + 1).trim();
             if (!name || !value) continue;
             try { document.cookie = name + "=" + value + "; path=/"; written++; } catch (_) {}
-            // HttpOnly（如 cf_clearance / sess / rmc）document.cookie 写不进，用 GM_cookie.set 逐域兜底
+            // HttpOnly（GameBanana 的 sess / rmc，以及链路上的 cf_clearance）document.cookie 写不进，用 GM_cookie.set 逐域兜底
             if (typeof GM_cookie !== "undefined" && GM_cookie && typeof GM_cookie.set === "function") {
                 for (const host of hosts) {
                     try {
@@ -486,7 +484,6 @@
 #GameBananaCred-ctx button{display:block;width:100%;text-align:left;padding:12px 14px;border:none;background:#fff;
   color:#222;font-size:15px;cursor:pointer}
 #GameBananaCred-ctx button:active,#GameBananaCred-ctx button:hover{background:#eef4ff}
-a[href*="/video/"],a[href*="/v/"]{-webkit-touch-callout:none}
 `;
 
             function notify(msg) {
@@ -506,10 +503,10 @@ a[href*="/video/"],a[href*="/v/"]{-webkit-touch-callout:none}
         if (!fabEl) {
             fabEl = document.createElement("button");
             fabEl.id = "GameBananaCred-fab";
-            fabEl.title = "Iwara 下载助手";
+            fabEl.title = "GameBanana 下载助手";
             const img = document.createElement("img");
-            img.src = "data:image/png;base64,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";   // 图标走配置占位符：各项目只提供 ICON，模板不依赖项目特有常量名（曾误用 IWARA_ICON 致别的项目 ReferenceError）
-            img.alt = "Iwara";
+            img.src = "data:image/png;base64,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";   // 图标走配置占位符：各项目只提供 ICON，模板不依赖项目特有常量名（曾误用别的项目常量名致 ReferenceError）
+            img.alt = "GameBanana";
             fabEl.appendChild(img);
             fabEl.addEventListener("click", openPanel);
         }
@@ -573,7 +570,7 @@ a[href*="/video/"],a[href*="/v/"]{-webkit-touch-callout:none}
     <button id="GameBananaCred-inject">🔄 注入登录态到浏览器</button>
   </div>
   <div id="GameBananaCred-add-form">
-    <input id="GameBananaCred-url-new" placeholder="http://IP:端口" spellcheck="false">
+    <input id="GameBananaCred-url-new" placeholder="服务器地址（含端口）" spellcheck="false">
     <input id="GameBananaCred-pwd-new" type="password" placeholder="访问密码（可空）" autocomplete="off">
     <div id="GameBananaCred-srv-actions">
       <button id="GameBananaCred-add-ok">确认添加</button>
@@ -942,7 +939,7 @@ a[href*="/video/"],a[href*="/v/"]{-webkit-touch-callout:none}
         }
     }
 
-    /* ---------- 注入登录态到浏览器（v4.3.0，参照 iwara：直接写 cookie，不拦截）---------- */
+    /* ---------- 注入登录态到浏览器：直接写 cookie，不拦截页面请求 ---------- */
 
     /** 从服务器拉明文凭证（GET /api/cred，需登录会话）。 */
 
