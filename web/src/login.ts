@@ -1,4 +1,5 @@
-import { $ } from "../shared/src/utils.ts";
+import { $, esc } from "../shared/src/utils.ts";
+import { icon } from "../shared/src/icons.ts";
 import { api } from "../shared/src/api.ts";
 import { BRAND } from "../product/brand.ts";
 import { paintUserBadge } from "../shared/src/user-badge.ts";
@@ -17,24 +18,24 @@ export function fmtGameBananaLoginBlock(r) {
   const cred = (r && r.cred) || {};
   const name = (r && r.username) || "";
   if (!r || !r.cookieSet) {
-    L.push("❌ 未配置 Cookie");
+    L.push(icon("x") + " 未配置 Cookie");
   } else if (r.warnLevel === "expired") {
-    L.push("❌ 登录已过期" + (r.remainingDays != null ? "（" + fmtGameBananaLoginRemain(r) + "）" : ""));
+    L.push(icon("x") + " 登录已过期" + (r.remainingDays != null ? "（" + esc(fmtGameBananaLoginRemain(r)) + "）" : ""));
   } else if (r.loggedIn) {
     const remain = fmtGameBananaLoginRemain(r);
-    L.push((r.warnLevel === "warn" ? "⚠️ 已登录" : "✅ 已登录") + (remain ? "（" + remain + "）" : ""));
-    L.push("👤 用户名: " + (name || "(未取到)"));
-    if (r.idRow) L.push("🆔 用户 id: " + r.idRow);
-    if (r.profileUrl) L.push("🔗 " + r.profileUrl);
+    L.push((r.warnLevel === "warn" ? icon("alert") : icon("check")) + " 已登录" + (remain ? "（" + esc(remain) + "）" : ""));
+    L.push(icon("user") + " 用户名: " + esc(name || "(未取到)"));
+    if (r.idRow) L.push(icon("id") + " 用户 id: " + esc(r.idRow));
+    if (r.profileUrl) L.push(icon("link") + " " + esc(r.profileUrl));
     if (r.warnLevel === "warn") L.push("请尽快更新凭证");
   } else {
-    L.push("❌ 未登录");
-    if (r.detail) L.push(r.detail);
+    L.push(icon("x") + " 未登录");
+    if (r.detail) L.push(esc(r.detail));
   }
   L.push("───");
   L.push("完整 Cookie: " + (cred.cookieChars || 0) + " 字符 / " + (cred.cookieItems || 0) + " 项 ｜ 存于服务器（不回传明文）");
-  L.push("含 sess: " + (cred.hasSess ? "✅ 有" : "❌ 无"));
-  L.push("含 rmc: " + (cred.hasRmc ? "✅ 有" : "❌ 无"));
+  L.push("含 sess: " + (cred.hasSess ? icon("check") + " 有" : icon("x") + " 无"));
+  L.push("含 rmc: " + (cred.hasRmc ? icon("check") + " 有" : icon("x") + " 无"));
   return L.join("\n");
 }
 
@@ -48,13 +49,13 @@ export async function checkGameBananaLoginStatus() {
   try {
     const r = await api(`/api/${BRAND.prefix}-login-status`);
     updateGameBananaUserBadge(r);
-    el.textContent = fmtGameBananaLoginBlock(r);
+    el.innerHTML = fmtGameBananaLoginBlock(r);
     // 失败响应没有 warnLevel/loggedIn/cookieSet：按原先读 undefined 的结果（判为 err）处理
     el.className = "login-detect " + (r.ok && !(r.warnLevel === "expired" || !r.loggedIn || !r.cookieSet)
       ? (r.warnLevel === "warn" ? "warn" : "ok")
       : "err");
   } catch (e) {
-    el.textContent = "❌ 检测失败: " + (e.message || String(e));
+    el.innerHTML = icon("x") + " 检测失败: " + esc(e.message || String(e));
     el.className = "login-detect err";
   } finally {
     if (btn) btn.disabled = false;
@@ -78,13 +79,13 @@ export async function updateGameBananaUserBadge(r = null) {
       return;
     }
     if (r.warnLevel === "expired" || !r.loggedIn) {
-      paintUserBadge(r.warnLevel === "expired" ? "已过期" : "未登录", remain, "err");
+      paintUserBadge(r.warnLevel === "expired" ? "已过期" : "未登录", esc(remain), "err");
       el.title = r.detail || "GameBanana Cookie 已过期，请重新复制";
     } else if (r.warnLevel === "warn") {
-      paintUserBadge(name || "已登录", "⚠️ " + remain, "warn");
+      paintUserBadge(esc(name || "已登录"), icon("alert") + " " + esc(remain), "warn");
       el.title = r.profileUrl || "GameBanana 已登录用户";
     } else {
-      paintUserBadge(name || "已登录", remain, "ok");
+      paintUserBadge(esc(name || "已登录"), esc(remain), "ok");
       el.title = r.profileUrl || "GameBanana 已登录用户";
     }
   } catch (_) {

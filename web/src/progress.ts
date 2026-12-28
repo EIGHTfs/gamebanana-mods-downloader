@@ -1,6 +1,7 @@
 import { settings, taskPollTimer, setTaskPollTimer } from "../shared/src/state.ts";
 import { __renderTaskCache } from "./state.ts";
 import { $, esc, fmtSize, fmtSpeed } from "../shared/src/utils.ts";
+import { icon } from "../shared/src/icons.ts";
 import { typeIcon, typeLabel } from "./utils.ts";
 import { api, errorText } from "../shared/src/api.ts";
 import { bindConcurrencyControl, bindRestoreMode, bindRowActionDelegation } from "./interactions.ts";
@@ -131,7 +132,7 @@ export function updateSpeedHud(task) {
   const sp = task && task.totalSpeed ? task.totalSpeed : 0;
   if (sp > 0) {
     el.hidden = false;
-    el.textContent = "⬇ " + fmtSpeed(sp);
+    el.innerHTML = icon("download") + " " + fmtSpeed(sp);
   } else {
     el.hidden = true;
   }
@@ -201,7 +202,7 @@ export function renderEmptyTask() {
 
 // 2026-10-11 修：任务是否已「收尾」（done/stopped/error）。
 //   旧写法用「status 不是 running/preparing」当收尾判断，把**暂停**也算进去了 ⇒ 手动暂停时
-//   在途项（尚无结果）被判为「卡住/失败」：全局「重试失败」按钮亮起、每行冒出 🔄重试/🚫跳过
+//   在途项（尚无结果）被判为「卡住/失败」：全局「重试失败」按钮亮起、每行冒出「重试/跳过」
 //   ——表现为「手动暂停被算作任务失败」。暂停只是没下完，不属于收尾。
 
 export function isTaskEnded(task) {
@@ -240,7 +241,7 @@ export function taskStats(task, doneMap) {
     : doneValues.filter((r) => r && !r.ok && !r.GameBananaUnavailable).length;
   let metaText = `${done}/${total} 项 | 成功 ${okCount} | 失败 ${failCount}`;
   if (skipCount) metaText += ` | 跳过 ${skipCount}`;
-  if (GameBananaGoneCount) metaText += ` | 🌐 GameBanana 侧不可用 ${GameBananaGoneCount}`;
+  if (GameBananaGoneCount) metaText += ` | ${icon("globe")} GameBanana 侧不可用 ${GameBananaGoneCount}`;
   return { total, done, pct, metaText, okCount, skipCount, failCount, GameBananaGoneCount };
 }
 
@@ -248,7 +249,7 @@ export function taskStats(task, doneMap) {
 
 export function renderProgressBar(task, stats) {
   $("#progressFill").style.width = stats.pct + "%";
-  $("#taskMeta").textContent = stats.metaText + (task.message ? " ｜ " + task.message : "");
+  $("#taskMeta").innerHTML = stats.metaText + (task.message ? " ｜ " + esc(task.message) : "");
 }
 
 // 进行中的活动项列表（activeList）
@@ -262,16 +263,16 @@ export function renderActiveArea(task) {
     // 2026-08-26：准备阶段也展示（status=preparing 时同样显示准备进度 + 当前解析的 mod）
     if (preparing && preparing.name) {
       const prepCount = `${(task.buildIndex || 0) + 1}/${(task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length)}`;
-      html += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">⏳</span><span>准备 ${prepCount}: ${esc(preparing.name)}</span></div>`;
+      html += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">${icon("hourglass")}</span><span>准备 ${prepCount}: ${esc(preparing.name)}</span></div>`;
     } else if (task.status === "preparing" && (task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length)) {
       const prepCount = `${(task.buildIndex || 0)}/${(task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length)}`;
-      html += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">⏳</span><span>准备中（${prepCount}）…</span></div>`;
+      html += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">${icon("hourglass")}</span><span>准备中（${prepCount}）…</span></div>`;
     }
     if (active.length) {
-      html += `<div class="hint" style="margin:4px 0">⬇ 进行中（${active.length} 线程）:</div>`;
+      html += `<div class="hint" style="margin:4px 0">${icon("download")} 进行中（${active.length} 线程）:</div>`;
       active.forEach((a) => {
         const fromHtml = a.modName ? ` <span class="hint">· 来自 ${esc(a.modName)}</span>` : "";
-        const spd = a.speed ? ` <span class="status-text">⚡ ${fmtSpeed(a.speed)}</span>` : "";
+        const spd = a.speed ? ` <span class="status-text">${icon("zap")} ${fmtSpeed(a.speed)}</span>` : "";
         html += `<div class="item" style="padding:4px 8px;background:rgba(59,130,246,.08)"><span class="icon">${typeIcon(a.type)}</span><span>${esc(a.name)}${fromHtml}</span>${spd}</div>`;
       });
     }
@@ -298,7 +299,7 @@ export function buildTaskGroups(task, doneMap) {
   const resultOf = (idx) => (doneMap[idx] != null ? doneMap[idx] : (idx < (task.results || []).length ? task.results[idx] : null));  // 正在下载项的实时进度（idx -> {received,total,speed}）——每行文件进度条用
   // 2026-08-26：每组 mod 一组出现在下载列表，整组下载完才从任务列表移除；
   //   组内还有未处理(下载中/准备) → 整组显示全部行（各带状态）；
-  //   全部处理完但含失败 → 只留失败行（可 🔄重试 / 🚫跳过）；
+//   全部处理完但含失败 → 只留失败行（可「重试 / 跳过」）；
   //   全成功/全跳过 → 整组移除不再显示
   return groups.filter((g) => {
     const hasPending = g.items.some(({ idx }) => resultOf(idx) == null);
@@ -340,11 +341,11 @@ export function rowActiveMap(task) {
 
 export function rowResultState(r) {
   if (!r) return null;
-  if (r.skipped) return { cls: "ok", icon: "⏭", statusText: r.exists ? "已存在（跳过）" : "已忽略" };
-  if (r.ok) return { cls: "ok", icon: "✓", statusText: "成功" };
+  if (r.skipped) return { cls: "ok", icon: icon("skip-forward"), statusText: r.exists ? "已存在（跳过）" : "已忽略" };
+  if (r.ok) return { cls: "ok", icon: icon("check"), statusText: "成功" };
   // 2026-10-12：GameBanana 侧文件不可用（CDN 404）单独标注——不是本侧故障，批量重试会跳过
-  if (r.GameBananaUnavailable) return { cls: "fail", icon: "🌐", statusText: "GameBanana 侧不可用（源站已取不到，重试无效）" };
-  return { cls: "fail", icon: "✗", statusText: r.error || "失败" };
+  if (r.GameBananaUnavailable) return { cls: "fail", icon: icon("globe"), statusText: "GameBanana 侧不可用（源站已取不到，重试无效）" };
+  return { cls: "fail", icon: icon("x"), statusText: r.error || "失败" };
 }
 
 /** 忽略/跳过原因（如「游戏未配置下载路径」）或构建失败原因追加到状态文案（2026-09-02） */
@@ -357,21 +358,21 @@ export function rowAppendReason(item, statusText) {
 
 /**
  * 失败/卡住行的操作按钮：
- *   有 path → 🔄重试 / 🚫跳过；type=error 且无 path（构建失败）→ 🔄重试 / 🚫清除。
+ *   有 path → 「重试 / 跳过」；type=error 且无 path（构建失败）→ 「重试 / 清除」。
  *   能否操作由调用方判定后传入 canAct（有结果看是否失败，无结果看任务是否已收尾）。
  */
 
 export function rowActionButtons(item, canAct) {
   if (!canAct) return "";
   if (item.path) {
-    return ` <button class="mm-retry-btn" data-url="${esc(item.url || "")}" data-path="${esc(item.path || "")}" title="重试下载此文件">🔄 重试</button>` +
-      ` <button class="mm-skip-btn" data-url="${esc(item.url || "")}" data-path="${esc(item.path || "")}" title="跳过此文件（下次请求可再下载）">🚫 跳过</button>`;
+    return ` <button class="mm-retry-btn" data-url="${esc(item.url || "")}" data-path="${esc(item.path || "")}" title="重试下载此文件">${icon("refresh")} 重试</button>` +
+      ` <button class="mm-skip-btn" data-url="${esc(item.url || "")}" data-path="${esc(item.path || "")}" title="跳过此文件（下次请求可再下载）">${icon("ban")} 跳过</button>`;
   }
   if (item.type === "error" && (item.url || item.displayName)) {
     // 2026-10-11 修：无 path 的错误项（mod 解析/构建失败）原先只给「清除」⇒ 瞬时故障（响应被截断）
-    //   也只能把 mod 丢掉。现在同时给「🔄 重试」——后端会把该 mod 放回 pendingMods 重新解析构建。
-    return ` <button class="mm-retry-btn" data-url="${esc(item.url || "")}" data-path="" title="重新解析并下载此 mod">🔄 重试</button>` +
-      ` <button class="mm-skip-btn" data-url="${esc(item.url || "")}" data-path="" title="清除此错误（下次请求可再尝试此 mod）">🚫 清除</button>`;
+//   也只能把 mod 丢掉。现在同时给「重试」——后端会把该 mod 放回 pendingMods 重新解析构建。
+    return ` <button class="mm-retry-btn" data-url="${esc(item.url || "")}" data-path="" title="重新解析并下载此 mod">${icon("refresh")} 重试</button>` +
+      ` <button class="mm-skip-btn" data-url="${esc(item.url || "")}" data-path="" title="清除此错误（下次请求可再尝试此 mod）">${icon("ban")} 清除</button>`;
   }
   return "";
 }
@@ -429,9 +430,9 @@ export function rowHtml(item, idx, task, doneMap) {
   const r = resultOf(idx);
   const st = rowResultState(r);
   const cls = st ? st.cls : "pending";
-  const icon = st ? st.icon : typeIcon(item.type);
+  const statusIcon = st ? st.icon : typeIcon(item.type);
   let statusText = rowAppendReason(item, st ? st.statusText : typeLabel(item.type));
-  // 2026-08-26 加回：失败行 🔄重试 / 🚫跳过 按钮；
+// 2026-08-26 加回：失败行「重试 / 跳过」按钮；
   //   2026-08-26 修复：卡住行（无结果且任务已收尾）也显示按钮（重试/跳过后才能处理它）
   //   2026-10-11 修：收尾判定改用 isTaskEnded()——暂停不属于收尾，在途行不再冒出重试/跳过按钮
   //   2026-09-02 新增：type=error 且 path="" 的错误项（构建失败，只有 mod url）——无法重试（无文件可下），
@@ -443,12 +444,12 @@ export function rowHtml(item, idx, task, doneMap) {
   const thumb = rowThumb(item, hasFile);
   const ap = activeMap[idx];
   const bar = rowBarState(r, ap);
-  if (ap && ap.speed) statusText += ` ⚡${fmtSpeed(ap.speed)}`;
+  if (ap && ap.speed) statusText += ` ${icon("zap")}${fmtSpeed(ap.speed)}`;
   const barHtml = `<span class="row-bar ${bar.cls}"><span class="row-bar-fill" style="width:${bar.pct}%"></span></span>`;
   const sizeText = rowSizeText(item, r, ap);
   const sizeHtml = sizeText ? `<span class="row-size" title="已下载 / 文件大小">${esc(sizeText)}</span>` : "";
   const statusHtml = rowStatusHtml(cls, statusText);
-  return `<div class="item ${cls}"><span class="icon">${icon}</span><span class="item-name">${esc(item.displayName || item.path || item.url || "")}${barHtml}${sizeHtml}</span><span class="status-text">${statusHtml}${actBtns}</span>${thumb}</div>`;
+  return `<div class="item ${cls}"><span class="icon">${statusIcon}</span><span class="item-name">${esc(item.displayName || item.path || item.url || "")}${barHtml}${sizeHtml}</span><span class="status-text">${statusHtml}${actBtns}</span>${thumb}</div>`;
 }
 
 // 分组外层 HTML（折叠头 + 行列表）
@@ -457,7 +458,7 @@ export function groupHtml(g, gi, rows) {
   // 2026-09-13：折叠状态按组 key 记忆（localStorage）
   const key = g.key;
   return `<div class="mod-group">
-    <div class="mod-group-head" data-group="${esc(key)}"><span><span class="mg-arrow">▼</span><span class="group-num">${gi + 1}.</span><span>${esc(g.key)}</span></span><span class="mod-group-dir">📁 ${esc(g.targetDir)}</span></div>
+    <div class="mod-group-head" data-group="${esc(key)}"><span><span class="mg-arrow">${icon("chevron-down")}</span><span class="group-num">${gi + 1}.</span><span>${esc(g.key)}</span></span><span class="mod-group-dir">${icon("folder")} ${esc(g.targetDir)}</span></div>
     <div class="mod-group-body">${rows}</div>
   </div>`;
 }

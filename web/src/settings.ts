@@ -1,5 +1,6 @@
 import { setSettings, settings } from "../shared/src/state.ts";
 import { $, esc, setStatus, showToast } from "../shared/src/utils.ts";
+import { icon, setStatusIcon, showToastIcon } from "../shared/src/icons.ts";
 import { downloadJsonFile } from "./utils.ts";
 import { api, withAuth } from "../shared/src/api.ts";
 import { renderTask } from "./progress.ts";
@@ -17,7 +18,7 @@ export function makeRootRow(name, entry) {
     <input class="root-cn" value="${esc(cn)}" readonly style="background:var(--card2);max-width:90px">
     <input class="root-id" value="${esc(id)}" readonly style="background:var(--card2);max-width:70px">
     <input class="root-path" placeholder="下载路径根目录" value="${esc(p)}" style="flex:1">`;
-  // 2026-09-02 目录选择统一走 path-picker.js 小模块：一行接入（自动加 📂 按钮 + 弹窗绑定）
+  // 2026-09-02 目录选择统一走 path-picker.js 小模块：一行接入（自动加「选择目录」按钮 + 弹窗绑定）
   PathPicker.attach(div.querySelector(".root-path"));
   return div;
 }
@@ -148,10 +149,10 @@ export function bindSettingsCookie() {
         cookieEl.placeholder = "已保存（再贴新凭证才会覆盖；留空不改）";
         cookieEl.dataset.filled = "1";
       }
-      showToast("✅ 已保存设置", "ok");
+      showToastIcon("check", "已保存设置", "ok");
       updateGameBananaUserBadge();
     } catch (e) {
-      showToast("❌ 保存失败：" + e.message, "err");
+      showToastIcon("x", "保存失败：" + e.message, "err");
     }
   });
   const saveDefPathBtn = $("#saveDefaultPathBtn");
@@ -188,7 +189,7 @@ async function runScanIncomplete() {
     if (r.ok !== true) throw new Error(r.error || "扫描失败");
     lastScanTaskJson = r.taskJson;
     const list = (r.taskJson && r.taskJson.tasks) || [];
-    setStatus(st, `✅ 发现 ${r.count} 个未完成任务（${r.links.length} 个可下载链接）`, "ok");
+    setStatusIcon(st, "check", `发现 ${r.count} 个未完成任务（${r.links.length} 个可下载链接）`, "ok");
     if (exBtn && lastScanTaskJson) exBtn.disabled = false;
     if (dlBtn && r.links && r.links.length) dlBtn.disabled = false;
     out.innerHTML = list.length
@@ -196,7 +197,7 @@ async function runScanIncomplete() {
         list.map((t) => {
           const miss = (t.missingFiles || []).slice(0, 3).map((m) => esc(m)).join("、");
           const parts = (t.partFiles || []).length ? `，part: ${esc((t.partFiles || [])[0])}` : "";
-          return `<div style="padding:3px 4px;border-bottom:1px dashed var(--border)">📦 <b>${esc(t.name || t.modId || t.url)}</b>` +
+          return `<div style="padding:3px 4px;border-bottom:1px dashed var(--border)">${icon("package")} <b>${esc(t.name || t.modId || t.url)}</b>` +
             (t.game ? ` <span class="hint">(${esc(t.game)})</span>` : "") +
             `<br><span class="hint" style="font-size:12px">${esc(t.modDir || "")}</span>` +
             (miss ? `<br><span class="hint" style="font-size:12px;color:var(--warn,#c77)">缺: ${miss}</span>` : "") + parts +
@@ -218,7 +219,7 @@ export function bindSettingsScanIncomplete() {
     try {
       const rr = await api("/api/scan-incomplete/download", "POST", { links });
       if (rr.ok !== true) throw new Error(rr.error || "加入失败");
-      setStatus(st, `✅ 已将 ${rr.count || links.length} 个未完成任务加入下载队列`, "ok");
+      setStatusIcon(st, "check", `已将 ${rr.count || links.length} 个未完成任务加入下载队列`, "ok");
       try { const t = await api("/api/task"); if (t.ok && t.task) renderTask(t.task); } catch (_) { /* 刷新任务失败 */ }
     } catch (e) {
       setStatus(st, "加入下载失败: " + e.message, "err");
@@ -241,7 +242,7 @@ export function bindSettingsTaskIO() {
       const r = await api("/api/task/export");
       if (r.ok !== true) throw new Error(r.error || "导出失败");
       downloadJsonFile(r.taskJson, `下载任务-${new Date().toISOString().slice(0, 10)}.json`);
-      setStatus(st, `✅ 已导出 ${r.taskJson.count} 个任务链接`, "ok");
+      setStatusIcon(st, "check", `已导出 ${r.taskJson.count} 个任务链接`, "ok");
     } catch (e) {
       setStatus(st, "导出失败: " + e.message, "err");
     }
@@ -258,7 +259,7 @@ export function bindSettingsTaskIO() {
         const text = await f.text();
         const r = await api("/api/task/import", "POST", { json: text });
         if (r.ok !== true) throw new Error(r.error || "导入失败");
-        setStatus(st, `✅ 已导入 ${r.imported} 个链接加入下载队列`, "ok");
+        setStatusIcon(st, "check", `已导入 ${r.imported} 个链接加入下载队列`, "ok");
         try { const t = await api("/api/task"); if (t.ok && t.task) renderTask(t.task); } catch (_) { /* 刷新任务失败 */ }
       } catch (e) {
         setStatus(st, "导入失败: " + e.message, "err");
@@ -305,8 +306,7 @@ export function bindSettingsSecurity() {
       a.download = `${BRAND.prefix}-userdata-${new Date().toISOString().slice(0, 10)}.zip`;
       a.click();
       URL.revokeObjectURL(a.href);
-      st.textContent = "✅ 已导出用户数据 zip（含全部清单文件）";
-      st.className = "status ok";
+      setStatusIcon(st, "check", "已导出用户数据 zip（含全部清单文件）", "ok");
     } catch (e) {
       st.textContent = "导出失败: " + (e && e.message || e);
       st.className = "status err";
@@ -329,8 +329,7 @@ export function bindSettingsSecurity() {
       if (!b64) throw new Error("读取文件失败");
       const r = await api("/api/data/import", "POST", { data: b64 });
       if (r.ok !== true) throw new Error(r.error || "导入失败");
-      st.textContent = `✅ 导入完成：恢复 ${r.restored.length} 个文件，跳过 ${r.skipped.length} 个`;
-      st.className = "status ok";
+      setStatusIcon(st, "check", `导入完成：恢复 ${r.restored.length} 个文件，跳过 ${r.skipped.length} 个`, "ok");
     } catch (e) {
       st.textContent = "导入失败: " + (e && e.message || e);
       st.className = "status err";
@@ -359,20 +358,20 @@ export function bindSettingsHashQuery() {
         return;
       }
       const isLocal = r.source === "local";
-      const srcLabel = isLocal ? "✅ 本地表命中" : (r.source === "html" ? "ℹ️ HTML 表命中（按 GameBanana 原名反查）" : "ℹ️ GameBanana 表命中（此 mod 未在本机下载）");
-      st.textContent = srcLabel + "（" + (r.file.kind === "image" ? "图片" : "文件") + "）";
+      const srcLabel = isLocal ? icon("check") + " 本地表命中" : (r.source === "html" ? icon("info") + " HTML 表命中（按 GameBanana 原名反查）" : icon("info") + " GameBanana 表命中（此 mod 未在本机下载）");
+      st.innerHTML = srcLabel + "（" + (r.file.kind === "image" ? "图片" : "文件") + "）";
       st.className = isLocal ? "status ok" : "status";
       const rel = (r.modDir || "").split("/").slice(-4).join("/");
       res.innerHTML =
-        '<div class="mm-mis">📦 <b>' + esc(r.mod.name) + '</b> by ' + esc(r.mod.author) +
+        '<div class="mm-mis">' + icon("package") + ' <b>' + esc(r.mod.name) + '</b> by ' + esc(r.mod.author) +
         (r.mod.game ? "（" + esc(r.mod.game) + "）" : "") +
         (r.mod.modId ? " [mods/" + esc(r.mod.modId) + "]" : "") + "</div>" +
-        '<div class="hint">🔗 <a href="' + esc(r.mod.url || "") + '" target="_blank">' + esc(r.mod.url || "") + "</a></div>" +
-        (isLocal ? '<div class="hint">📁 本地目录：<code>' + esc(rel) + "</code></div>" : "") +
+        '<div class="hint">' + icon("link") + ' <a href="' + esc(r.mod.url || "") + '" target="_blank">' + esc(r.mod.url || "") + "</a></div>" +
+        (isLocal ? '<div class="hint">' + icon("folder") + ' 本地目录：<code>' + esc(rel) + "</code></div>" : "") +
         '<div class="hint">文件：<code>' + esc(r.file.name || "") + "</code>" +
         (r.file.GameBananaMd5 ? "（MD5: <code>" + esc(r.file.GameBananaMd5) + "</code>）" : "") + "</div>" +
         (!isLocal && r.mod.url
-          ? '<div class="row mt"><button id="hashDlBtn" type="button" class="primary">⬇ 下载此 mod</button><span class="hint" id="hashDlStatus"></span></div>'
+          ? '<div class="row mt"><button id="hashDlBtn" type="button" class="primary">' + icon("download") + ' 下载此 mod</button><span class="hint" id="hashDlStatus"></span></div>'
           : "");
       const dlBtn = $("#hashDlBtn");
       if (dlBtn) {
@@ -382,7 +381,7 @@ export function bindSettingsHashQuery() {
           try {
             const rr = await api("/api/download", "POST", { links: [r.mod.url] });
             if (rr.ok !== true) throw new Error(rr.error || "提交失败");
-            if (ds) { setStatus(ds, "✅ 已加入下载（见「下载进度」页）", "ok"); }
+            if (ds) { setStatusIcon(ds, "check", "已加入下载（见「下载进度」页）", "ok"); }
             dlBtn.disabled = true;
           } catch (e) {
             if (ds) { setStatus(ds, "失败: " + e.message, "err"); }
@@ -420,9 +419,9 @@ export function bindSettingsHashQuery() {
         const s = await api("/api/hash-index-status");
         if (s.ok && s.running) { setTimeout(poll, 1500); return; }
         const gInfo = (s.ok && s.games && s.games[game]) || null;
-        st.textContent = game
-          ? `✅ 「${game}」索引已重建：GameBanana 表 ${gInfo ? gInfo.GameBanana : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条`
-          : "✅ 索引已重建：GameBanana 表 " + (s.ok ? s.GameBanana : "?") + " 条，本地表 " + (s.ok ? s.local : "?") + " 条";
+        st.innerHTML = game
+          ? icon("check") + ` 「${esc(game)}」索引已重建：GameBanana 表 ${gInfo ? gInfo.GameBanana : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条`
+          : icon("check") + " 索引已重建：GameBanana 表 " + (s.ok ? s.GameBanana : "?") + " 条，本地表 " + (s.ok ? s.local : "?") + " 条";
         st.className = "status ok";
         if (doScan) { try { await runScanIncomplete(); } catch (_) { /* 扫描失败 */ } }
       };
@@ -463,16 +462,16 @@ export function bindSettingsHashSearch() {
         res.innerHTML = "";
         return;
       }
-      st.textContent = "✅ 命中 " + r.count + " 个 mod（GameBanana 表）";
+      st.innerHTML = icon("check") + " 命中 " + r.count + " 个 mod（GameBanana 表）";
       st.className = "status ok";
       res.innerHTML = r.results.map((m) =>
-        '<div class="mm-mis">📦 <b>' + esc(m.modName) + '</b> by ' + esc(m.author) +
+        '<div class="mm-mis">' + icon("package") + ' <b>' + esc(m.modName) + '</b> by ' + esc(m.author) +
         (m.game ? "（" + esc(m.game) + "）" : "") +
         (m.hasLocal ? ' <span class="badge" style="background:#2e7d32">已下载</span>' : ' <span class="badge" style="background:#888">未下载</span>') +
         ' <span class="hint">' + m.fileCount + " 个文件</span></div>" +
         '<div class="row" style="margin:2px 0 8px 0"><a class="hint" href="' + esc(m.url || "") + '" target="_blank">' + esc(m.url || "") + "</a>" +
         (!m.hasLocal && m.url
-          ? '<button class="ghost" data-dl="' + esc(m.url) + '" style="margin-left:8px">⬇ 下载</button>'
+          ? '<button class="ghost" data-dl="' + esc(m.url) + '" style="margin-left:8px">' + icon("download") + ' 下载</button>'
           : "") + "</div>"
       ).join("");
       res.querySelectorAll("button[data-dl]").forEach((btn) => {
@@ -482,7 +481,7 @@ export function bindSettingsHashSearch() {
           try {
             const rr = await api("/api/download", "POST", { links: [btn.dataset.dl] });
             if (rr.ok !== true) throw new Error(rr.error || "提交失败");
-            btn.textContent = "✅ 已加入下载";
+            btn.innerHTML = icon("check") + " 已加入下载";
           } catch (e) { btn.textContent = "失败: " + e.message; btn.disabled = false; }
         });
       });

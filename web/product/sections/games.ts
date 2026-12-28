@@ -1,8 +1,10 @@
 // gbmd 设置分区「games」：HTML 模板（由 manifest 声明、内核注入 #panel-settings）。
+import { icon } from "../../shared/src/icons.ts";
+
 export const html = `
 <div class="card">
       <h2>游戏下载路径（gamebanana.com.json）</h2>
-      <p class="hint">网页设置读取 gamebanana.com.json：游戏名 + 香蕉网 id + 下载目录路径根目录；下载时自动找到游戏对应映射文件（mapping/&lt;游戏名&gt;.json）计算下载路径。📂 按钮 = 读取本地选择目录</p>
+      <p class="hint">网页设置读取 gamebanana.com.json：游戏名 + 香蕉网 id + 下载目录路径根目录；下载时自动找到游戏对应映射文件（mapping/&lt;游戏名&gt;.json）计算下载路径。${icon("folder-open")} 按钮 = 读取本地选择目录</p>
       <div id="rootMapRows"></div>
       <div class="row mt">
         <button class="primary" id="saveGamesBtn" type="button">保存下载路径</button>
@@ -10,7 +12,7 @@ export const html = `
       </div>
 
       <!-- 2026-08-26：输入香蕉网 id 添加游戏，游戏名自动获取 -->
-      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">➕ 添加游戏（输入香蕉网 id，游戏名自动获取）</h3>
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">${icon("plus")} 添加游戏（输入香蕉网 id，游戏名自动获取）</h3>
       <!-- 2026-10-08：按游戏名搜香蕉网游戏 → 返回 id 候选 → 点选填入下面的 id 框（不用再去网页查 id） -->
       <div class="row">
         <label>搜游戏 <input type="text" id="searchGameKw" placeholder="输入游戏名，如 Genshin / 原神" style="width:220px"></label>

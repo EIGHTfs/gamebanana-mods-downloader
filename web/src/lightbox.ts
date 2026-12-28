@@ -35,4 +35,4 @@ export function openLightbox(src, cap) {
   document.addEventListener("wheel", onLightboxWheel);
 }
 
-// 失败行 🔄重试 / 🚫跳过 / 错误文本复制（事件委托）
+// 失败行「重试 / 跳过」按钮 / 错误文本复制（事件委托）

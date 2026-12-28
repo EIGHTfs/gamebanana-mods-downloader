@@ -4,6 +4,7 @@ import type { ProductManifest } from "../shared/src/types.ts";
 import { BRAND } from "./brand.ts";
 import { api } from "../shared/src/api.ts";
 import { $ } from "../shared/src/utils.ts";
+import { icon } from "../shared/src/icons.ts";
 import { setSearchResults } from "../shared/src/state.ts";
 import { renderSearchResults, startSearchPoll } from "../src/search.ts";
 import { loadGameSelects } from "../src/download.ts";
@@ -25,10 +26,10 @@ export const manifest: ProductManifest = {
   id: "gamebanana",
   brand: BRAND,
   tabs: [
-    { id: "download", label: "⬇ 下载", html: downloadPanel.html, mount: downloadPanel.mount },
-    { id: "progress", label: "📊 下载进度", html: progressPanel.html, mount: progressPanel.mount },
-    { id: "search", label: "🔍 搜索", html: searchPanel.html, mount: searchPanel.mount },
-    { id: "settings", label: "⚙ 设置", mount: () => { if (window.PathPicker) PathPicker.bindEvents(); } },
+    { id: "download", label: icon("download") + " 下载", html: downloadPanel.html, mount: downloadPanel.mount },
+    { id: "progress", label: icon("chart") + " 下载进度", html: progressPanel.html, mount: progressPanel.mount },
+    { id: "search", label: icon("search") + " 搜索", html: searchPanel.html, mount: searchPanel.mount },
+    { id: "settings", label: icon("gear") + " 设置", mount: () => { if (window.PathPicker) PathPicker.bindEvents(); } },
   ],
   settings: {
     sections: [
@@ -39,7 +40,7 @@ export const manifest: ProductManifest = {
       { id: "hash", title: "HTML 反查", html: hashSection.html, mount: hashSection.mount },
       { id: "update", title: "自动更新", html: updateSection.html },
       { id: "password", title: "修改密码", html: passwordSection.html, mount: passwordSection.mount },
-      { id: "data", title: "📦 数据备份 / 恢复", html: dataSection.html, mount: dataSection.mount },
+      { id: "data", title: icon("package") + " 数据备份 / 恢复", html: dataSection.html, mount: dataSection.mount },
     ],
   },
   afterInit: async () => {

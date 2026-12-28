@@ -1,5 +1,7 @@
 // 产品专属工具（gbmd）—— 通用工具（$ / esc / setStatus / showToast / fmtSize / fmtSpeed / diffArrow）
 // 在 ../shared/src/utils.ts，改这里别把通用工具再复制一份。
+import { icon } from "../shared/src/icons.ts";
+
 export function downloadJsonFile(obj, filename) {
   const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
@@ -18,12 +20,12 @@ export function fmtTs(ts) {
 
 export function typeIcon(t) {
   switch (t) {
-    case "file": return "📦";
-    case "image": return "🖼";
-    case "blocked": return "🚫";
-    case "skipped": return "⏭";
-    case "error": return "⚠";
-    default: return "•";
+    case "file": return icon("package");
+    case "image": return icon("image");
+    case "blocked": return icon("ban");
+    case "skipped": return icon("skip-forward");
+    case "error": return icon("alert");
+    default: return icon("dot");
   }
 }
 

@@ -24,7 +24,8 @@ const log = makeLog("row-html-baseline");
 process.on("unhandledRejection", () => {});
 
 // 拆分前的基准值（2026-10-15 采集，21 个夹具）。重构 rowHtml 后必须保持一致。
-const EXPECTED_SHA = "2a52b9fcb17624fa34ad7c50971fe0a80e740285868c725964ed2ddd20bf04c2";
+// 2026-12-28 故意更新：行内状态图标由 emoji 改为内联 SVG（web/shared/src/icons.ts），HTML 结构变化但语义等价。
+const EXPECTED_SHA = "3b2c7b37eed352406c03a5e51b4baf3be1b471e81ae914246da44de55d9af3a4";
 
 /** 加载真实产物，返回沙箱全局（含 rowHtml） */
 function loadApp() {

@@ -2,9 +2,9 @@
 // path-picker.js — 路径输入 + 目录选择 小模块（2026-09-02封装复用）
 //   · 后端对接：GET /api/browse?path=<dir>（服务器本地目录浏览，见 app.js）
 //   · 弹窗 DOM：index.html 里的 #browseMask（目录选择弹窗）
-//   · 用法：任何「下载路径」输入框，一行接入，不再手写 📂 按钮/绑定：
+//   · 用法：任何「下载路径」输入框，一行接入，不再手写「选择目录」按钮/绑定：
 //       PathPicker.attach(document.getElementById("xxxPath"));
-//     传入 input 元素 → 自动在其后插入 📂 按钮，点击弹出目录浏览器，
+//     传入 input 元素 → 自动在其后插入「选择目录」按钮，点击弹出目录浏览器，
 //     选目录回填 input.value。弹窗事件只需 bind() 一次（init 时调用）。
 // ============================================================
 (function (global) {
@@ -24,11 +24,11 @@
     el.textContent = r.path;
     global.document.getElementById("browseSelect").dataset.path = r.path;
     let html = "";
-    if (r.parent) html += `<div class="browse-item" data-path="${esc(r.parent)}">⬆ 上级目录</div>`;
+    if (r.parent) html += `<div class="browse-item" data-path="${esc(r.parent)}">${icon("upload")} 上级目录</div>`;
     if (!r.dirs.length) html += '<div class="hint">（无子目录）</div>';
     r.dirs.forEach((d) => {
       const full = r.path === "/" ? "/" + d : r.path + "/" + d;
-      html += `<div class="browse-item" data-path="${esc(full)}">📁 ${esc(d)}</div>`;
+      html += `<div class="browse-item" data-path="${esc(full)}">${icon("folder")} ${esc(d)}</div>`;
     });
     global.document.getElementById("browseList").innerHTML = html;
     global.document.getElementById("browseList").querySelectorAll(".browse-item").forEach((el2) => {
@@ -59,7 +59,7 @@
     });
   }
 
-  // ---------- 一行接入：给 input 追加 📂 目录选择按钮（幂等）----------
+  // ---------- 一行接入：给 input 追加目录选择按钮（幂等）----------
   // input 传入 DOM 元素（或 #id 字符串）。返回 input 元素。
   function attach(input) {
     if (typeof input === "string") input = global.document.getElementById(input);
@@ -69,7 +69,7 @@
     btn.type = "button";
     btn.className = "ghost"; // 复用幽灵按钮样式；.browse-btn 兼容旧布局
     btn.title = "读取本地选择目录";
-    btn.textContent = "📂";
+    btn.innerHTML = icon("folder-open");
     btn.addEventListener("click", () => openBrowse(input));
     if (input.nextSibling) input.parentNode.insertBefore(btn, input.nextSibling);
     else input.parentNode.appendChild(btn);

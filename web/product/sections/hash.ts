@@ -1,4 +1,6 @@
 // gbmd 设置分区「hash」：HTML 模板（由 manifest 声明、内核注入 #panel-settings）。
+import { icon } from "../../shared/src/icons.ts";
+
 export const html = `
 <div class="card">
       <h2>HTML 反查</h2>
@@ -24,7 +26,7 @@ export const html = `
       <!-- 2026-10-12：重建索引新增两个可选动作（**都默认不勾**）——
            ① 重写 HTML：把「描述区 GameBanana 图片外链本地化」等生成侧修复应用到**存量** HTML
               （实测 ≈6.5ms/目录，16k 目录 ≈1 分 45 秒，轻活；与重建索引同一遍遍历完成，不二次走盘）
-           ② 补算 md5：⚠️ 重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
+           ② 补算 md5：重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
               曾把 /api/task 拖到无响应）⇒ 只在空闲、确实需要时勾 -->
       <div class="row" style="margin-top:6px">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
@@ -35,7 +37,7 @@ export const html = `
       <div class="row" style="margin-top:6px">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
           <input type="checkbox" id="hashRebuildMd5">
-          <span>重建时补算图片内容 md5（⚠️ 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）</span>
+          <span>重建时补算图片内容 md5（${icon("alert")} 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）</span>
         </label>
         <span class="status" id="hashRebuildStatus"></span>
       </div>

@@ -155,6 +155,67 @@ var GameBananaWeb = (() => {
     return '<span class="diff-from">' + esc(from) + '</span> → <span class="diff-to">' + esc(to) + "</span>";
   }
 
+  // web/shared/src/icons.ts
+  var ICONS = {
+    check: '<path d="m5 12 4 4L19 6"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    alert: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5"/><path d="M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+    "folder-open": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1"/><path d="M3 10h18l-1.7 8.6a2 2 0 0 1-2 1.4H6.7a2 2 0 0 1-2-1.4L3 10Z"/>',
+    inbox: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    chart: '<path d="M4 20h16"/><path d="M7 20v-8M12 20V4M17 20v-5"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.96 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.04H3v-4h.08A1.7 1.7 0 0 0 4.65 8.96a1.7 1.7 0 0 0-.34-1.87l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.04-1.56V3h4v.08A1.7 1.7 0 0 0 15.04 4.65a1.7 1.7 0 0 0 1.87-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.56 1.04H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/>',
+    save: '<path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/>',
+    package: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
+    hourglass: '<path d="M7 3h10M7 21h10"/><path d="M8 3v3a4 4 0 0 0 1.6 3.2L12 11l2.4-1.8A4 4 0 0 0 16 6V3"/><path d="M8 21v-3a4 4 0 0 1 1.6-3.2L12 13l2.4 1.8A4 4 0 0 1 16 18v3"/>',
+    zap: '<path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/>',
+    "skip-forward": '<path d="M5 5l10 7-10 7V5Z"/><path d="M19 5v14"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    shuffle: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/>',
+    eraser: '<path d="m7 21-4-4a2 2 0 0 1 0-2.8l9.2-9.2a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 21H7Z"/><path d="m14 8 5 5"/>',
+    pencil: '<path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
+    heart: '<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21l8.8-8.3a5 5 0 0 0 0-7.1Z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>',
+    id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M13 10h5M13 14h3"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-8 8"/>',
+    play: '<path d="M6 4l14 8-14 8V4Z"/>',
+    pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+    stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+    "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+    dot: '<circle cx="12" cy="12" r="3"/>',
+    banana: '<path d="M4 15c1 4 5 6 9 6 4 0 7-2 7-4"/><path d="M8 14c2 3 5 4 8 4"/><path d="M15 3c0 3-1 6-3 8"/>'
+  };
+  function icon(name) {
+    const body = ICONS[name];
+    if (!body) return "";
+    return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+  function paintIcons(root = document) {
+    root.querySelectorAll("[data-icon]").forEach((el) => {
+      el.innerHTML = icon(el.getAttribute("data-icon") || "");
+    });
+  }
+  function setStatusIcon(el, name, text, type = "") {
+    if (!el) return;
+    el.innerHTML = icon(name) + " " + esc(text);
+    el.className = type && type !== "status" ? "status " + type : "status";
+  }
+  function showToastIcon(name, text, type) {
+    showToast("", type);
+    const el = document.getElementById("appToast");
+    if (el) el.innerHTML = icon(name) + " " + esc(text);
+  }
+
   // web/shared/src/tabs.ts
   function bindTabs() {
     document.querySelectorAll(".tab").forEach((tab) => {
@@ -188,7 +249,7 @@ var GameBananaWeb = (() => {
       const el = document.createElement("div");
       el.className = "tab" + (i === 0 ? " active" : "");
       el.dataset.tab = t.id;
-      el.textContent = t.label;
+      el.innerHTML = t.label;
       bar.appendChild(el);
     });
   }
@@ -212,7 +273,7 @@ var GameBananaWeb = (() => {
     const btn = $("#themeBtn");
     const isNight = () => document.documentElement.getAttribute("data-theme") === "night";
     const apply = () => {
-      if (btn) btn.textContent = isNight() ? "☀️ 白天" : "🌙 夜间";
+      if (btn) btn.innerHTML = icon(isNight() ? "sun" : "moon") + " " + (isNight() ? "白天" : "夜间");
       try {
         localStorage.setItem(storageKey, isNight() ? "night" : "day");
       } catch (_) {
@@ -255,6 +316,10 @@ var GameBananaWeb = (() => {
   // web/shared/src/index.ts
   async function boot(manifest2) {
     setBrand(manifest2.brand);
+    window.api = api;
+    window.esc = esc;
+    window.icon = icon;
+    paintIcons();
     const ctx = {
       api,
       toast: (msg, kind) => showToast(msg, kind),
@@ -334,17 +399,17 @@ var GameBananaWeb = (() => {
   function typeIcon(t) {
     switch (t) {
       case "file":
-        return "📦";
+        return icon("package");
       case "image":
-        return "🖼";
+        return icon("image");
       case "blocked":
-        return "🚫";
+        return icon("ban");
       case "skipped":
-        return "⏭";
+        return icon("skip-forward");
       case "error":
-        return "⚠";
+        return icon("alert");
       default:
-        return "•";
+        return icon("dot");
     }
   }
   function typeLabel(t) {
@@ -448,7 +513,7 @@ var GameBananaWeb = (() => {
           setSearchResults(c.cache.results);
           strategy.renderResults(true);
         }
-        setStatus($("#searchStatus"), `✅ 导入完成：新增 ${r.added} 条，覆盖 ${r.replaced} 条，当前共 ${r.total} 条`, "ok");
+        setStatusIcon($("#searchStatus"), "check", `导入完成：新增 ${r.added} 条，覆盖 ${r.replaced} 条，当前共 ${r.total} 条`, "ok");
       } catch (e) {
         setStatus($("#searchStatus"), "导入失败: " + e.message, "err");
       } finally {
@@ -467,7 +532,7 @@ var GameBananaWeb = (() => {
       try {
         const r = await api("/api/search/save", "POST", { results: searchResults });
         if (r.ok !== true) throw new Error(r.error || "保存失败");
-        setStatus($("#searchStatus"), `✅ 已保存 ${r.total} 条到 search_cache.json`, "ok");
+        setStatusIcon($("#searchStatus"), "check", `已保存 ${r.total} 条到 search_cache.json`, "ok");
       } catch (e) {
         setStatus($("#searchStatus"), "保存失败: " + e.message, "err");
       }
@@ -1003,7 +1068,7 @@ var GameBananaWeb = (() => {
         const r = await api("/api/task/concurrency", "POST", { concurrency: v });
         if (r && r.ok) {
           input.value = r.concurrency;
-          if (st) setStatus(st, "✅ 并发数已设为 " + r.concurrency, "ok");
+          if (st) setStatusIcon(st, "check", "并发数已设为 " + r.concurrency, "ok");
           try {
             const t = await api("/api/task");
             if (t.ok && t.task) renderTask(t.task);
@@ -1183,7 +1248,7 @@ var GameBananaWeb = (() => {
     const sp = task && task.totalSpeed ? task.totalSpeed : 0;
     if (sp > 0) {
       el.hidden = false;
-      el.textContent = "⬇ " + fmtSpeed(sp);
+      el.innerHTML = icon("download") + " " + fmtSpeed(sp);
     } else {
       el.hidden = true;
     }
@@ -1262,12 +1327,12 @@ var GameBananaWeb = (() => {
     const failCount = task.failCount != null ? task.failCount : doneValues.filter((r) => r && !r.ok && !r.GameBananaUnavailable).length;
     let metaText = `${done}/${total} 项 | 成功 ${okCount} | 失败 ${failCount}`;
     if (skipCount) metaText += ` | 跳过 ${skipCount}`;
-    if (GameBananaGoneCount) metaText += ` | 🌐 GameBanana 侧不可用 ${GameBananaGoneCount}`;
+    if (GameBananaGoneCount) metaText += ` | ${icon("globe")} GameBanana 侧不可用 ${GameBananaGoneCount}`;
     return { total, done, pct, metaText, okCount, skipCount, failCount, GameBananaGoneCount };
   }
   function renderProgressBar(task, stats) {
     $("#progressFill").style.width = stats.pct + "%";
-    $("#taskMeta").textContent = stats.metaText + (task.message ? " ｜ " + task.message : "");
+    $("#taskMeta").innerHTML = stats.metaText + (task.message ? " ｜ " + esc(task.message) : "");
   }
   function renderActiveArea(task) {
     const activeEl = $("#activeList");
@@ -1277,16 +1342,16 @@ var GameBananaWeb = (() => {
       let html12 = "";
       if (preparing && preparing.name) {
         const prepCount = `${(task.buildIndex || 0) + 1}/${task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length}`;
-        html12 += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">⏳</span><span>准备 ${prepCount}: ${esc(preparing.name)}</span></div>`;
+        html12 += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">${icon("hourglass")}</span><span>准备 ${prepCount}: ${esc(preparing.name)}</span></div>`;
       } else if (task.status === "preparing" && (task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length)) {
         const prepCount = `${task.buildIndex || 0}/${task.pendingModsCount != null ? task.pendingModsCount : (task.pendingMods || []).length}`;
-        html12 += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">⏳</span><span>准备中（${prepCount}）…</span></div>`;
+        html12 += `<div class="item" style="padding:4px 8px;background:var(--card2)"><span class="icon">${icon("hourglass")}</span><span>准备中（${prepCount}）…</span></div>`;
       }
       if (active.length) {
-        html12 += `<div class="hint" style="margin:4px 0">⬇ 进行中（${active.length} 线程）:</div>`;
+        html12 += `<div class="hint" style="margin:4px 0">${icon("download")} 进行中（${active.length} 线程）:</div>`;
         active.forEach((a) => {
           const fromHtml = a.modName ? ` <span class="hint">· 来自 ${esc(a.modName)}</span>` : "";
-          const spd = a.speed ? ` <span class="status-text">⚡ ${fmtSpeed(a.speed)}</span>` : "";
+          const spd = a.speed ? ` <span class="status-text">${icon("zap")} ${fmtSpeed(a.speed)}</span>` : "";
           html12 += `<div class="item" style="padding:4px 8px;background:rgba(59,130,246,.08)"><span class="icon">${typeIcon(a.type)}</span><span>${esc(a.name)}${fromHtml}</span>${spd}</div>`;
         });
       }
@@ -1334,10 +1399,10 @@ var GameBananaWeb = (() => {
   }
   function rowResultState(r) {
     if (!r) return null;
-    if (r.skipped) return { cls: "ok", icon: "⏭", statusText: r.exists ? "已存在（跳过）" : "已忽略" };
-    if (r.ok) return { cls: "ok", icon: "✓", statusText: "成功" };
-    if (r.GameBananaUnavailable) return { cls: "fail", icon: "🌐", statusText: "GameBanana 侧不可用（源站已取不到，重试无效）" };
-    return { cls: "fail", icon: "✗", statusText: r.error || "失败" };
+    if (r.skipped) return { cls: "ok", icon: icon("skip-forward"), statusText: r.exists ? "已存在（跳过）" : "已忽略" };
+    if (r.ok) return { cls: "ok", icon: icon("check"), statusText: "成功" };
+    if (r.GameBananaUnavailable) return { cls: "fail", icon: icon("globe"), statusText: "GameBanana 侧不可用（源站已取不到，重试无效）" };
+    return { cls: "fail", icon: icon("x"), statusText: r.error || "失败" };
   }
   function rowAppendReason(item, statusText) {
     if (item.skipReason) return statusText + `（${item.skipReason}）`;
@@ -1347,10 +1412,10 @@ var GameBananaWeb = (() => {
   function rowActionButtons(item, canAct) {
     if (!canAct) return "";
     if (item.path) {
-      return ` <button class="mm-retry-btn" data-url="${esc(item.url || "")}" data-path="${esc(item.path || "")}" title="重试下载此文件">🔄 重试</button> <button class="mm-skip-btn" data-url="${esc(item.url || "")}" data-path="${esc(item.path || "")}" title="跳过此文件（下次请求可再下载）">🚫 跳过</button>`;
+      return ` <button class="mm-retry-btn" data-url="${esc(item.url || "")}" data-path="${esc(item.path || "")}" title="重试下载此文件">${icon("refresh")} 重试</button> <button class="mm-skip-btn" data-url="${esc(item.url || "")}" data-path="${esc(item.path || "")}" title="跳过此文件（下次请求可再下载）">${icon("ban")} 跳过</button>`;
     }
     if (item.type === "error" && (item.url || item.displayName)) {
-      return ` <button class="mm-retry-btn" data-url="${esc(item.url || "")}" data-path="" title="重新解析并下载此 mod">🔄 重试</button> <button class="mm-skip-btn" data-url="${esc(item.url || "")}" data-path="" title="清除此错误（下次请求可再尝试此 mod）">🚫 清除</button>`;
+      return ` <button class="mm-retry-btn" data-url="${esc(item.url || "")}" data-path="" title="重新解析并下载此 mod">${icon("refresh")} 重试</button> <button class="mm-skip-btn" data-url="${esc(item.url || "")}" data-path="" title="清除此错误（下次请求可再尝试此 mod）">${icon("ban")} 清除</button>`;
     }
     return "";
   }
@@ -1384,7 +1449,7 @@ var GameBananaWeb = (() => {
     const r = resultOf(idx);
     const st = rowResultState(r);
     const cls = st ? st.cls : "pending";
-    const icon = st ? st.icon : typeIcon(item.type);
+    const statusIcon = st ? st.icon : typeIcon(item.type);
     let statusText = rowAppendReason(item, st ? st.statusText : typeLabel(item.type));
     const canAct = r ? r.ok === false && !r.skipped : isTaskEnded(task);
     const actBtns = rowActionButtons(item, canAct);
@@ -1392,17 +1457,17 @@ var GameBananaWeb = (() => {
     const thumb = rowThumb(item, hasFile);
     const ap = activeMap[idx];
     const bar = rowBarState(r, ap);
-    if (ap && ap.speed) statusText += ` ⚡${fmtSpeed(ap.speed)}`;
+    if (ap && ap.speed) statusText += ` ${icon("zap")}${fmtSpeed(ap.speed)}`;
     const barHtml = `<span class="row-bar ${bar.cls}"><span class="row-bar-fill" style="width:${bar.pct}%"></span></span>`;
     const sizeText = rowSizeText(item, r, ap);
     const sizeHtml = sizeText ? `<span class="row-size" title="已下载 / 文件大小">${esc(sizeText)}</span>` : "";
     const statusHtml = rowStatusHtml(cls, statusText);
-    return `<div class="item ${cls}"><span class="icon">${icon}</span><span class="item-name">${esc(item.displayName || item.path || item.url || "")}${barHtml}${sizeHtml}</span><span class="status-text">${statusHtml}${actBtns}</span>${thumb}</div>`;
+    return `<div class="item ${cls}"><span class="icon">${statusIcon}</span><span class="item-name">${esc(item.displayName || item.path || item.url || "")}${barHtml}${sizeHtml}</span><span class="status-text">${statusHtml}${actBtns}</span>${thumb}</div>`;
   }
   function groupHtml(g, gi, rows) {
     const key = g.key;
     return `<div class="mod-group">
-    <div class="mod-group-head" data-group="${esc(key)}"><span><span class="mg-arrow">▼</span><span class="group-num">${gi + 1}.</span><span>${esc(g.key)}</span></span><span class="mod-group-dir">📁 ${esc(g.targetDir)}</span></div>
+    <div class="mod-group-head" data-group="${esc(key)}"><span><span class="mg-arrow">${icon("chevron-down")}</span><span class="group-num">${gi + 1}.</span><span>${esc(g.key)}</span></span><span class="mod-group-dir">${icon("folder")} ${esc(g.targetDir)}</span></div>
     <div class="mod-group-body">${rows}</div>
   </div>`;
   }
@@ -1453,9 +1518,9 @@ var GameBananaWeb = (() => {
     if (!el) return null;
     const nameEl = $("#UserName");
     const remainEl = $("#UserRemain");
-    if (nameEl) nameEl.textContent = name;
-    else el.textContent = name;
-    if (remainEl) remainEl.textContent = remain || "";
+    if (nameEl) nameEl.innerHTML = name;
+    else el.innerHTML = name;
+    if (remainEl) remainEl.innerHTML = remain || "";
     el.className = "sub header-stack " + (tone ? `${brand.prefix}-user-${tone}` : "");
     return el;
   }
@@ -1472,24 +1537,24 @@ var GameBananaWeb = (() => {
     const cred = r && r.cred || {};
     const name = r && r.username || "";
     if (!r || !r.cookieSet) {
-      L.push("❌ 未配置 Cookie");
+      L.push(icon("x") + " 未配置 Cookie");
     } else if (r.warnLevel === "expired") {
-      L.push("❌ 登录已过期" + (r.remainingDays != null ? "（" + fmtGameBananaLoginRemain(r) + "）" : ""));
+      L.push(icon("x") + " 登录已过期" + (r.remainingDays != null ? "（" + esc(fmtGameBananaLoginRemain(r)) + "）" : ""));
     } else if (r.loggedIn) {
       const remain = fmtGameBananaLoginRemain(r);
-      L.push((r.warnLevel === "warn" ? "⚠️ 已登录" : "✅ 已登录") + (remain ? "（" + remain + "）" : ""));
-      L.push("👤 用户名: " + (name || "(未取到)"));
-      if (r.idRow) L.push("🆔 用户 id: " + r.idRow);
-      if (r.profileUrl) L.push("🔗 " + r.profileUrl);
+      L.push((r.warnLevel === "warn" ? icon("alert") : icon("check")) + " 已登录" + (remain ? "（" + esc(remain) + "）" : ""));
+      L.push(icon("user") + " 用户名: " + esc(name || "(未取到)"));
+      if (r.idRow) L.push(icon("id") + " 用户 id: " + esc(r.idRow));
+      if (r.profileUrl) L.push(icon("link") + " " + esc(r.profileUrl));
       if (r.warnLevel === "warn") L.push("请尽快更新凭证");
     } else {
-      L.push("❌ 未登录");
-      if (r.detail) L.push(r.detail);
+      L.push(icon("x") + " 未登录");
+      if (r.detail) L.push(esc(r.detail));
     }
     L.push("───");
     L.push("完整 Cookie: " + (cred.cookieChars || 0) + " 字符 / " + (cred.cookieItems || 0) + " 项 ｜ 存于服务器（不回传明文）");
-    L.push("含 sess: " + (cred.hasSess ? "✅ 有" : "❌ 无"));
-    L.push("含 rmc: " + (cred.hasRmc ? "✅ 有" : "❌ 无"));
+    L.push("含 sess: " + (cred.hasSess ? icon("check") + " 有" : icon("x") + " 无"));
+    L.push("含 rmc: " + (cred.hasRmc ? icon("check") + " 有" : icon("x") + " 无"));
     return L.join("\n");
   }
   async function checkGameBananaLoginStatus() {
@@ -1502,10 +1567,10 @@ var GameBananaWeb = (() => {
     try {
       const r = await api(`/api/${BRAND.prefix}-login-status`);
       updateGameBananaUserBadge(r);
-      el.textContent = fmtGameBananaLoginBlock(r);
+      el.innerHTML = fmtGameBananaLoginBlock(r);
       el.className = "login-detect " + (r.ok && !(r.warnLevel === "expired" || !r.loggedIn || !r.cookieSet) ? r.warnLevel === "warn" ? "warn" : "ok" : "err");
     } catch (e) {
-      el.textContent = "❌ 检测失败: " + (e.message || String(e));
+      el.innerHTML = icon("x") + " 检测失败: " + esc(e.message || String(e));
       el.className = "login-detect err";
     } finally {
       if (btn) btn.disabled = false;
@@ -1524,13 +1589,13 @@ var GameBananaWeb = (() => {
         return;
       }
       if (r.warnLevel === "expired" || !r.loggedIn) {
-        paintUserBadge(r.warnLevel === "expired" ? "已过期" : "未登录", remain, "err");
+        paintUserBadge(r.warnLevel === "expired" ? "已过期" : "未登录", esc(remain), "err");
         el.title = r.detail || "GameBanana Cookie 已过期，请重新复制";
       } else if (r.warnLevel === "warn") {
-        paintUserBadge(name || "已登录", "⚠️ " + remain, "warn");
+        paintUserBadge(esc(name || "已登录"), icon("alert") + " " + esc(remain), "warn");
         el.title = r.profileUrl || "GameBanana 已登录用户";
       } else {
-        paintUserBadge(name || "已登录", remain, "ok");
+        paintUserBadge(esc(name || "已登录"), esc(remain), "ok");
         el.title = r.profileUrl || "GameBanana 已登录用户";
       }
     } catch (_) {
@@ -1676,10 +1741,10 @@ var GameBananaWeb = (() => {
           cookieEl.placeholder = "已保存（再贴新凭证才会覆盖；留空不改）";
           cookieEl.dataset.filled = "1";
         }
-        showToast("✅ 已保存设置", "ok");
+        showToastIcon("check", "已保存设置", "ok");
         updateGameBananaUserBadge();
       } catch (e) {
-        showToast("❌ 保存失败：" + e.message, "err");
+        showToastIcon("x", "保存失败：" + e.message, "err");
       }
     });
     const saveDefPathBtn = $("#saveDefaultPathBtn");
@@ -1713,13 +1778,13 @@ var GameBananaWeb = (() => {
       if (r.ok !== true) throw new Error(r.error || "扫描失败");
       lastScanTaskJson = r.taskJson;
       const list = r.taskJson && r.taskJson.tasks || [];
-      setStatus(st, `✅ 发现 ${r.count} 个未完成任务（${r.links.length} 个可下载链接）`, "ok");
+      setStatusIcon(st, "check", `发现 ${r.count} 个未完成任务（${r.links.length} 个可下载链接）`, "ok");
       if (exBtn && lastScanTaskJson) exBtn.disabled = false;
       if (dlBtn && r.links && r.links.length) dlBtn.disabled = false;
       out.innerHTML = list.length ? '<div style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:6px">' + list.map((t) => {
         const miss = (t.missingFiles || []).slice(0, 3).map((m) => esc(m)).join("、");
         const parts = (t.partFiles || []).length ? `，part: ${esc((t.partFiles || [])[0])}` : "";
-        return `<div style="padding:3px 4px;border-bottom:1px dashed var(--border)">📦 <b>${esc(t.name || t.modId || t.url)}</b>` + (t.game ? ` <span class="hint">(${esc(t.game)})</span>` : "") + `<br><span class="hint" style="font-size:12px">${esc(t.modDir || "")}</span>` + (miss ? `<br><span class="hint" style="font-size:12px;color:var(--warn,#c77)">缺: ${miss}</span>` : "") + parts + `</div>`;
+        return `<div style="padding:3px 4px;border-bottom:1px dashed var(--border)">${icon("package")} <b>${esc(t.name || t.modId || t.url)}</b>` + (t.game ? ` <span class="hint">(${esc(t.game)})</span>` : "") + `<br><span class="hint" style="font-size:12px">${esc(t.modDir || "")}</span>` + (miss ? `<br><span class="hint" style="font-size:12px;color:var(--warn,#c77)">缺: ${miss}</span>` : "") + parts + `</div>`;
       }).join("") + "</div>" : '<div class="hint">无未完成任务（全部 mod 下载完整）</div>';
     } catch (e) {
       setStatus(st, "扫描失败: " + e.message, "err");
@@ -1735,7 +1800,7 @@ var GameBananaWeb = (() => {
       try {
         const rr = await api("/api/scan-incomplete/download", "POST", { links });
         if (rr.ok !== true) throw new Error(rr.error || "加入失败");
-        setStatus(st, `✅ 已将 ${rr.count || links.length} 个未完成任务加入下载队列`, "ok");
+        setStatusIcon(st, "check", `已将 ${rr.count || links.length} 个未完成任务加入下载队列`, "ok");
         try {
           const t = await api("/api/task");
           if (t.ok && t.task) renderTask(t.task);
@@ -1759,7 +1824,7 @@ var GameBananaWeb = (() => {
         const r = await api("/api/task/export");
         if (r.ok !== true) throw new Error(r.error || "导出失败");
         downloadJsonFile(r.taskJson, `下载任务-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`);
-        setStatus(st, `✅ 已导出 ${r.taskJson.count} 个任务链接`, "ok");
+        setStatusIcon(st, "check", `已导出 ${r.taskJson.count} 个任务链接`, "ok");
       } catch (e) {
         setStatus(st, "导出失败: " + e.message, "err");
       }
@@ -1776,7 +1841,7 @@ var GameBananaWeb = (() => {
           const text = await f.text();
           const r = await api("/api/task/import", "POST", { json: text });
           if (r.ok !== true) throw new Error(r.error || "导入失败");
-          setStatus(st, `✅ 已导入 ${r.imported} 个链接加入下载队列`, "ok");
+          setStatusIcon(st, "check", `已导入 ${r.imported} 个链接加入下载队列`, "ok");
           try {
             const t = await api("/api/task");
             if (t.ok && t.task) renderTask(t.task);
@@ -1833,8 +1898,7 @@ var GameBananaWeb = (() => {
         a.download = `${BRAND.prefix}-userdata-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.zip`;
         a.click();
         URL.revokeObjectURL(a.href);
-        st.textContent = "✅ 已导出用户数据 zip（含全部清单文件）";
-        st.className = "status ok";
+        setStatusIcon(st, "check", "已导出用户数据 zip（含全部清单文件）", "ok");
       } catch (e) {
         st.textContent = "导出失败: " + (e && e.message || e);
         st.className = "status err";
@@ -1859,8 +1923,7 @@ var GameBananaWeb = (() => {
         if (!b64) throw new Error("读取文件失败");
         const r = await api("/api/data/import", "POST", { data: b64 });
         if (r.ok !== true) throw new Error(r.error || "导入失败");
-        st.textContent = `✅ 导入完成：恢复 ${r.restored.length} 个文件，跳过 ${r.skipped.length} 个`;
-        st.className = "status ok";
+        setStatusIcon(st, "check", `导入完成：恢复 ${r.restored.length} 个文件，跳过 ${r.skipped.length} 个`, "ok");
       } catch (e) {
         st.textContent = "导入失败: " + (e && e.message || e);
         st.className = "status err";
@@ -1889,11 +1952,11 @@ var GameBananaWeb = (() => {
           return;
         }
         const isLocal = r.source === "local";
-        const srcLabel = isLocal ? "✅ 本地表命中" : r.source === "html" ? "ℹ️ HTML 表命中（按 GameBanana 原名反查）" : "ℹ️ GameBanana 表命中（此 mod 未在本机下载）";
-        st.textContent = srcLabel + "（" + (r.file.kind === "image" ? "图片" : "文件") + "）";
+        const srcLabel = isLocal ? icon("check") + " 本地表命中" : r.source === "html" ? icon("info") + " HTML 表命中（按 GameBanana 原名反查）" : icon("info") + " GameBanana 表命中（此 mod 未在本机下载）";
+        st.innerHTML = srcLabel + "（" + (r.file.kind === "image" ? "图片" : "文件") + "）";
         st.className = isLocal ? "status ok" : "status";
         const rel = (r.modDir || "").split("/").slice(-4).join("/");
-        res.innerHTML = '<div class="mm-mis">📦 <b>' + esc(r.mod.name) + "</b> by " + esc(r.mod.author) + (r.mod.game ? "（" + esc(r.mod.game) + "）" : "") + (r.mod.modId ? " [mods/" + esc(r.mod.modId) + "]" : "") + '</div><div class="hint">🔗 <a href="' + esc(r.mod.url || "") + '" target="_blank">' + esc(r.mod.url || "") + "</a></div>" + (isLocal ? '<div class="hint">📁 本地目录：<code>' + esc(rel) + "</code></div>" : "") + '<div class="hint">文件：<code>' + esc(r.file.name || "") + "</code>" + (r.file.GameBananaMd5 ? "（MD5: <code>" + esc(r.file.GameBananaMd5) + "</code>）" : "") + "</div>" + (!isLocal && r.mod.url ? '<div class="row mt"><button id="hashDlBtn" type="button" class="primary">⬇ 下载此 mod</button><span class="hint" id="hashDlStatus"></span></div>' : "");
+        res.innerHTML = '<div class="mm-mis">' + icon("package") + " <b>" + esc(r.mod.name) + "</b> by " + esc(r.mod.author) + (r.mod.game ? "（" + esc(r.mod.game) + "）" : "") + (r.mod.modId ? " [mods/" + esc(r.mod.modId) + "]" : "") + '</div><div class="hint">' + icon("link") + ' <a href="' + esc(r.mod.url || "") + '" target="_blank">' + esc(r.mod.url || "") + "</a></div>" + (isLocal ? '<div class="hint">' + icon("folder") + " 本地目录：<code>" + esc(rel) + "</code></div>" : "") + '<div class="hint">文件：<code>' + esc(r.file.name || "") + "</code>" + (r.file.GameBananaMd5 ? "（MD5: <code>" + esc(r.file.GameBananaMd5) + "</code>）" : "") + "</div>" + (!isLocal && r.mod.url ? '<div class="row mt"><button id="hashDlBtn" type="button" class="primary">' + icon("download") + ' 下载此 mod</button><span class="hint" id="hashDlStatus"></span></div>' : "");
         const dlBtn = $("#hashDlBtn");
         if (dlBtn) {
           dlBtn.addEventListener("click", async () => {
@@ -1905,7 +1968,7 @@ var GameBananaWeb = (() => {
               const rr = await api("/api/download", "POST", { links: [r.mod.url] });
               if (rr.ok !== true) throw new Error(rr.error || "提交失败");
               if (ds) {
-                setStatus(ds, "✅ 已加入下载（见「下载进度」页）", "ok");
+                setStatusIcon(ds, "check", "已加入下载（见「下载进度」页）", "ok");
               }
               dlBtn.disabled = true;
             } catch (e) {
@@ -1949,7 +2012,7 @@ var GameBananaWeb = (() => {
             return;
           }
           const gInfo = s.ok && s.games && s.games[game] || null;
-          st.textContent = game ? `✅ 「${game}」索引已重建：GameBanana 表 ${gInfo ? gInfo.GameBanana : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条` : "✅ 索引已重建：GameBanana 表 " + (s.ok ? s.GameBanana : "?") + " 条，本地表 " + (s.ok ? s.local : "?") + " 条";
+          st.innerHTML = game ? icon("check") + ` 「${esc(game)}」索引已重建：GameBanana 表 ${gInfo ? gInfo.GameBanana : "?"} 条，本地表 ${gInfo ? gInfo.local : "?"} 条` : icon("check") + " 索引已重建：GameBanana 表 " + (s.ok ? s.GameBanana : "?") + " 条，本地表 " + (s.ok ? s.local : "?") + " 条";
           st.className = "status ok";
           if (doScan) {
             try {
@@ -1995,10 +2058,10 @@ var GameBananaWeb = (() => {
           res.innerHTML = "";
           return;
         }
-        st.textContent = "✅ 命中 " + r.count + " 个 mod（GameBanana 表）";
+        st.innerHTML = icon("check") + " 命中 " + r.count + " 个 mod（GameBanana 表）";
         st.className = "status ok";
         res.innerHTML = r.results.map(
-          (m) => '<div class="mm-mis">📦 <b>' + esc(m.modName) + "</b> by " + esc(m.author) + (m.game ? "（" + esc(m.game) + "）" : "") + (m.hasLocal ? ' <span class="badge" style="background:#2e7d32">已下载</span>' : ' <span class="badge" style="background:#888">未下载</span>') + ' <span class="hint">' + m.fileCount + ' 个文件</span></div><div class="row" style="margin:2px 0 8px 0"><a class="hint" href="' + esc(m.url || "") + '" target="_blank">' + esc(m.url || "") + "</a>" + (!m.hasLocal && m.url ? '<button class="ghost" data-dl="' + esc(m.url) + '" style="margin-left:8px">⬇ 下载</button>' : "") + "</div>"
+          (m) => '<div class="mm-mis">' + icon("package") + " <b>" + esc(m.modName) + "</b> by " + esc(m.author) + (m.game ? "（" + esc(m.game) + "）" : "") + (m.hasLocal ? ' <span class="badge" style="background:#2e7d32">已下载</span>' : ' <span class="badge" style="background:#888">未下载</span>') + ' <span class="hint">' + m.fileCount + ' 个文件</span></div><div class="row" style="margin:2px 0 8px 0"><a class="hint" href="' + esc(m.url || "") + '" target="_blank">' + esc(m.url || "") + "</a>" + (!m.hasLocal && m.url ? '<button class="ghost" data-dl="' + esc(m.url) + '" style="margin-left:8px">' + icon("download") + " 下载</button>" : "") + "</div>"
         ).join("");
         res.querySelectorAll("button[data-dl]").forEach((btn) => {
           btn.addEventListener("click", async () => {
@@ -2007,7 +2070,7 @@ var GameBananaWeb = (() => {
             try {
               const rr = await api("/api/download", "POST", { links: [btn.dataset.dl] });
               if (rr.ok !== true) throw new Error(rr.error || "提交失败");
-              btn.textContent = "✅ 已加入下载";
+              btn.innerHTML = icon("check") + " 已加入下载";
             } catch (e) {
               btn.textContent = "失败: " + e.message;
               btn.disabled = false;
@@ -2194,7 +2257,7 @@ var GameBananaWeb = (() => {
   var html4 = `
 <div class="card">
       <h2>游戏下载路径（gamebanana.com.json）</h2>
-      <p class="hint">网页设置读取 gamebanana.com.json：游戏名 + 香蕉网 id + 下载目录路径根目录；下载时自动找到游戏对应映射文件（mapping/&lt;游戏名&gt;.json）计算下载路径。📂 按钮 = 读取本地选择目录</p>
+      <p class="hint">网页设置读取 gamebanana.com.json：游戏名 + 香蕉网 id + 下载目录路径根目录；下载时自动找到游戏对应映射文件（mapping/&lt;游戏名&gt;.json）计算下载路径。${icon("folder-open")} 按钮 = 读取本地选择目录</p>
       <div id="rootMapRows"></div>
       <div class="row mt">
         <button class="primary" id="saveGamesBtn" type="button">保存下载路径</button>
@@ -2202,7 +2265,7 @@ var GameBananaWeb = (() => {
       </div>
 
       <!-- 2026-08-26：输入香蕉网 id 添加游戏，游戏名自动获取 -->
-      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">➕ 添加游戏（输入香蕉网 id，游戏名自动获取）</h3>
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">${icon("plus")} 添加游戏（输入香蕉网 id，游戏名自动获取）</h3>
       <!-- 2026-10-08：按游戏名搜香蕉网游戏 → 返回 id 候选 → 点选填入下面的 id 框（不用再去网页查 id） -->
       <div class="row">
         <label>搜游戏 <input type="text" id="searchGameKw" placeholder="输入游戏名，如 Genshin / 原神" style="width:220px"></label>
@@ -2503,8 +2566,8 @@ var GameBananaWeb = (() => {
   var html6 = `
 <div class="card">
 
-      <!-- 2026-08-31：文件夹合并 = 卡片第一个功能（h3 小标题），🔄 重新获取角色 之后换行分隔 -->
-      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">🔀 文件夹合并（按映射重命名角色目录）</h3>
+      <!-- 2026-08-31：文件夹合并 = 卡片第一个功能（h3 小标题），重新获取角色 之后换行分隔 -->
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">${icon("shuffle")} 文件夹合并（按映射重命名角色目录）</h3>
       <p class="hint" style="margin:4px 0 8px">根据映射将文件夹重命名为「英文 – 中文」；同角色已有规范目录时内容并入，空目录进根目录 .trash（可恢复）</p>
       <div class="row">
         <label>游戏
@@ -2519,7 +2582,7 @@ var GameBananaWeb = (() => {
       <div id="mmMergePlan"></div>
 
       <!-- 2026-08-31：清空空文件夹（空壳/仅含 HTML 也算，选游戏，带被清目录预览） -->
-      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">🧹 清空空文件夹（空壳 / 仅含 HTML）</h3>
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">${icon("eraser")} 清空空文件夹（空壳 / 仅含 HTML）</h3>
       <div class="row">
         <label>游戏
           <select id="mmEmptyGame">
@@ -2533,7 +2596,7 @@ var GameBananaWeb = (() => {
       <div id="mmEmptyPlan"></div>
 
       <!-- 2026-08-26：手动添加映射（选游戏/选仓库/填英文名+中文名 → 写入 mapping JSON） -->
-      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">➕ 手动添加角色映射</h3>
+      <h3 style="margin:14px 0 8px;font-size:14px;color:var(--primary)">${icon("plus")} 手动添加角色映射</h3>
       <div class="row">
         <label>游戏
           <select id="mmAddGame"><option value="">— 请选择游戏 —</option></select>
@@ -2547,7 +2610,7 @@ var GameBananaWeb = (() => {
         </div>
         <label>中文名 <input type="text" id="mmAddZh" placeholder="奥黛塔" style="width:110px" disabled></label>
         <button class="primary" id="mmAddBtn" type="button">添加映射</button>
-        <button class="ghost" id="mmRefreshChars" type="button" title="从香蕉网重新获取角色列表并保存到 json/role-cache.json（搜索页选角色也用它）">🔄 重新获取角色</button>
+        <button class="ghost" id="mmRefreshChars" type="button" title="从香蕉网重新获取角色列表并保存到 json/role-cache.json（搜索页选角色也用它）">${icon("refresh")} 重新获取角色</button>
         <span class="status" id="mmAddStatus"></span>
       </div>
     </div>
@@ -2567,7 +2630,7 @@ var GameBananaWeb = (() => {
         </label>
       </div>
       <div class="row mt">
-        <button class="primary" id="saveCookieBtn" type="button">💾 保存凭证</button>
+        <button class="primary" id="saveCookieBtn" type="button">${icon("save")} 保存凭证</button>
         <span class="status" id="cookieStatus"></span>
       </div>
       <div class="row mt">
@@ -2606,7 +2669,7 @@ var GameBananaWeb = (() => {
       <!-- 2026-10-12：重建索引新增两个可选动作（**都默认不勾**）——
            ① 重写 HTML：把「描述区 GameBanana 图片外链本地化」等生成侧修复应用到**存量** HTML
               （实测 ≈6.5ms/目录，16k 目录 ≈1 分 45 秒，轻活；与重建索引同一遍遍历完成，不二次走盘）
-           ② 补算 md5：⚠️ 重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
+           ② 补算 md5：重活——会逐个读图片内容算内容 md5 写回索引（实测读盘 ≈7–8MB/s，
               曾把 /api/task 拖到无响应）⇒ 只在空闲、确实需要时勾 -->
       <div class="row" style="margin-top:6px">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
@@ -2617,7 +2680,7 @@ var GameBananaWeb = (() => {
       <div class="row" style="margin-top:6px">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
           <input type="checkbox" id="hashRebuildMd5">
-          <span>重建时补算图片内容 md5（⚠️ 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）</span>
+          <span>重建时补算图片内容 md5（${icon("alert")} 重活：持续大量读盘 ≈7–8MB/s，建议空闲时用）</span>
         </label>
         <span class="status" id="hashRebuildStatus"></span>
       </div>
@@ -2682,11 +2745,11 @@ var GameBananaWeb = (() => {
   // web/product/sections/data.ts
   var html11 = `
 <div class="card">
-      <h2>📦 数据备份 / 恢复</h2>
+      <h2>${icon("package")} 数据备份 / 恢复</h2>
       <p class="hint">导出为 zip：包含全部用户数据（配置、搜索记录、下载任务、索引/映射等，按 <code>userdata-manifest.json</code> 清单）。换机/重装后导入即可恢复。</p>
       <div class="row">
-        <button class="primary" id="exportDataBtn" type="button">⬇ 导出用户数据</button>
-        <button class="ghost" id="importDataBtn" type="button">⬆ 导入用户数据</button>
+        <button class="primary" id="exportDataBtn" type="button">${icon("download")} 导出用户数据</button>
+        <button class="ghost" id="importDataBtn" type="button">${icon("upload")} 导入用户数据</button>
         <input type="file" id="importDataFile" accept=".zip" style="display:none">
       </div>
       <div class="status" id="dataStatus"></div>
@@ -2701,10 +2764,10 @@ var GameBananaWeb = (() => {
     id: "gamebanana",
     brand: BRAND,
     tabs: [
-      { id: "download", label: "⬇ 下载", html, mount },
-      { id: "progress", label: "📊 下载进度", html: html2, mount: mount2 },
-      { id: "search", label: "🔍 搜索", html: html3, mount: mount3 },
-      { id: "settings", label: "⚙ 设置", mount: () => {
+      { id: "download", label: icon("download") + " 下载", html, mount },
+      { id: "progress", label: icon("chart") + " 下载进度", html: html2, mount: mount2 },
+      { id: "search", label: icon("search") + " 搜索", html: html3, mount: mount3 },
+      { id: "settings", label: icon("gear") + " 设置", mount: () => {
         if (window.PathPicker) PathPicker.bindEvents();
       } }
     ],
@@ -2717,7 +2780,7 @@ var GameBananaWeb = (() => {
         { id: "hash", title: "HTML 反查", html: html8, mount: mount7 },
         { id: "update", title: "自动更新", html: html9 },
         { id: "password", title: "修改密码", html: html10, mount: mount8 },
-        { id: "data", title: "📦 数据备份 / 恢复", html: html11, mount: mount9 }
+        { id: "data", title: icon("package") + " 数据备份 / 恢复", html: html11, mount: mount9 }
       ]
     },
     afterInit: async () => {

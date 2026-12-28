@@ -1,4 +1,5 @@
 import { $, setStatus, showToast } from "../shared/src/utils.ts";
+import { setStatusIcon } from "../shared/src/icons.ts";
 import { api, errorText } from "../shared/src/api.ts";
 import { loadTaskView, renderTask, showFeedback } from "./progress.ts";
 import { openLightbox } from "./lightbox.ts";
@@ -65,7 +66,7 @@ export function bindConcurrencyControl() {
       const r = await api("/api/task/concurrency", "POST", { concurrency: v });
       if (r && r.ok) {
         input.value = r.concurrency;
-        if (st) setStatus(st, "✅ 并发数已设为 " + r.concurrency, "ok");
+        if (st) setStatusIcon(st, "check", "并发数已设为 " + r.concurrency, "ok");
         // 立即拉最新任务刷新显示
         try {
           const t = await api("/api/task");
