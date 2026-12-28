@@ -11,7 +11,7 @@
 | `product/` | 产品层：`manifest.ts`（composition root：声明 tab / 设置分区 / 品牌）+ `main.ts`（入口，调 `boot(manifest)`） |
 | `app.js` | 主业务包 —— **构建产物**（`web/src/*.ts` 经 esbuild 打包；**入库**，自动更新只搬文件、不跑构建） |
 | `src/` | 产品专属模块（TS：state/api/utils/tabs/download/search/progress/lightbox/interactions/settings/login/merge/main） |
-| `shared/` | **共享内核**（两项目逐字节相同，`test/web-shared-parity.test.cjs` 门禁）：`src/`（api/state/utils/tabs/theme/session）、`styles/`（18 个共享 css 含 themes、`row-thumb.css`、`topbar-badge.css`）、`components/auto-update-settings.js`、`js/login.js` `js/setup-init.js` `js/theme-init.js` |
+| `shared/` | **共享内核**（两项目逐字节相同，`test/web-shared-parity.test.cjs` 门禁）：`src/`（api/state/utils/tabs/theme/session/search-shell）、`styles/`（18 个共享 css 含 themes、`row-thumb.css`、`topbar-badge.css`）、`components/auto-update-settings.js`、`js/login.js` `js/setup-init.js` `js/theme-init.js` |
 | `styles/` | 产品专属样式（gbmd：`grid-map.css` `mod-group.css` `lightbox.css`） |
 | `assets/` | 图标与 logo（`favicon.ico` `favicon.png` `logo.png`） |
 | `components/` | 可复用前端组件（`auto-update-settings.js` Web Component、`search-date-range.js`、`path-picker.js`） |
