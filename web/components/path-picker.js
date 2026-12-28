@@ -69,6 +69,7 @@
     btn.type = "button";
     btn.className = "ghost"; // 复用幽灵按钮样式；.browse-btn 兼容旧布局
     btn.title = "读取本地选择目录";
+    btn.setAttribute("aria-label", "读取本地选择目录");
     btn.innerHTML = icon("folder-open");
     btn.addEventListener("click", () => openBrowse(input));
     if (input.nextSibling) input.parentNode.insertBefore(btn, input.nextSibling);

@@ -1,6 +1,6 @@
 import { settings, taskPollTimer, setTaskPollTimer } from "../shared/src/state.ts";
 import { __renderTaskCache } from "./state.ts";
-import { $, esc, fmtSize, fmtSpeed } from "../shared/src/utils.ts";
+import { $, esc, fmtSize, fmtSpeed, showToast, confirmDanger } from "../shared/src/utils.ts";
 import { icon } from "../shared/src/icons.ts";
 import { typeIcon, typeLabel } from "./utils.ts";
 import { api, errorText } from "../shared/src/api.ts";
@@ -69,6 +69,7 @@ export function bindTaskControlButtons() {
     if (r && r.ok) refreshTaskView();
   });
   $("#stopBtn").addEventListener("click", async () => {
+    if (!confirmDanger("终止当前下载任务？列表会被清空，已下载的文件保留。")) return;
     const r = await api("/api/task/stop", "POST", {});
     if (r && r.ok) {
       refreshTaskView(); // 立即刷新（task=null → 列表清空显示"暂无任务"）
@@ -81,6 +82,7 @@ export function bindTaskControlButtons() {
   });
   // 2026-08-26 加回：一键清除下载失败（失败项标记跳过，前端立即消失）
   $("#clearFailBtn").addEventListener("click", async () => {
+    if (!confirmDanger("清除全部失败项？它们会从列表移除（文件保留）。")) return;
     const r = await api("/api/skip-all-failed", "POST", {});
     if (r && r.ok) { if (r.skipped > 0 && r.message) showFeedback(r.message, "ok"); try { const t = await loadTaskView(); if (t) renderTask(t); } catch (_) {} }
     else showFeedback(errorText(r, "清除失败失败"), "err");
@@ -89,20 +91,10 @@ export function bindTaskControlButtons() {
 
 // 2026-09-18 新增：预览图灯箱——点缩略图放大，点遮罩 / Esc / 滚轮 关闭
 
+// 任务反馈提示：统一走共享 toast（token 配色 + role=status/alert，读屏可播报），
+// 不再自建带内联样式的 #feedbackToast（颜色/层级原先写死在 TS 里）。
 export function showFeedback(msg, type) {
-  let el = $("#feedbackToast");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "feedbackToast";
-    el.style.cssText = "position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 20px;border-radius:8px;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:opacity .3s";
-    document.body.appendChild(el);
-  }
-  el.textContent = msg;
-  el.style.background = type === "ok" ? "#1e7d32" : "#c62828";
-  el.style.color = "#fff";
-  el.style.opacity = "1";
-  clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.opacity = "0"; }, 2500);
+  showToast(msg, type === "ok" ? "ok" : "err");
 }
 
 export function startTaskPoll() {
@@ -273,7 +265,7 @@ export function renderActiveArea(task) {
       active.forEach((a) => {
         const fromHtml = a.modName ? ` <span class="hint">· 来自 ${esc(a.modName)}</span>` : "";
         const spd = a.speed ? ` <span class="status-text">${icon("zap")} ${fmtSpeed(a.speed)}</span>` : "";
-        html += `<div class="item" style="padding:4px 8px;background:rgba(59,130,246,.08)"><span class="icon">${typeIcon(a.type)}</span><span>${esc(a.name)}${fromHtml}</span>${spd}</div>`;
+        html += `<div class="item" style="padding:4px 8px;background:var(--tint-info-bg)"><span class="icon">${typeIcon(a.type)}</span><span>${esc(a.name)}${fromHtml}</span>${spd}</div>`;
       });
     }
     activeEl.innerHTML = html || "";

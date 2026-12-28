@@ -90,7 +90,7 @@ export function bindSettingsGames() {
       setStatus(st, "搜索失败: " + e.message, "err");
     }
   });
-  $("#searchGameKw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#searchGameBtn").click(); });
+  $("#searchGameKw").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) $("#searchGameBtn").click(); });
   $("#fetchGameBtn").addEventListener("click", async () => {
     const id = parseInt($("#addGameId").value, 10);
     const st = $("#addGameStatus");
@@ -200,7 +200,7 @@ async function runScanIncomplete() {
           return `<div style="padding:3px 4px;border-bottom:1px dashed var(--border)">${icon("package")} <b>${esc(t.name || t.modId || t.url)}</b>` +
             (t.game ? ` <span class="hint">(${esc(t.game)})</span>` : "") +
             `<br><span class="hint" style="font-size:12px">${esc(t.modDir || "")}</span>` +
-            (miss ? `<br><span class="hint" style="font-size:12px;color:var(--warn,#c77)">缺: ${miss}</span>` : "") + parts +
+            (miss ? `<br><span class="hint" style="font-size:12px;color:var(--warn)">缺: ${miss}</span>` : "") + parts +
             `</div>`;
         }).join("") + '</div>'
       : '<div class="hint">无未完成任务（全部 mod 下载完整）</div>';
@@ -396,7 +396,7 @@ export function bindSettingsHashQuery() {
   const hq = $("#hashQueryBtn");
   if (hq) hq.addEventListener("click", hashQuery);
   const hi = $("#hashInput");
-  if (hi) hi.addEventListener("keydown", (e) => { if (e.key === "Enter") hashQuery(); });
+  if (hi) hi.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) hashQuery(); });
   const hr = $("#hashRebuildBtn");
   if (hr) hr.addEventListener("click", async () => {
     const st = $("#hashStatus");
@@ -467,7 +467,7 @@ export function bindSettingsHashSearch() {
       res.innerHTML = r.results.map((m) =>
         '<div class="mm-mis">' + icon("package") + ' <b>' + esc(m.modName) + '</b> by ' + esc(m.author) +
         (m.game ? "（" + esc(m.game) + "）" : "") +
-        (m.hasLocal ? ' <span class="badge" style="background:#2e7d32">已下载</span>' : ' <span class="badge" style="background:#888">未下载</span>') +
+        (m.hasLocal ? ' <span class="badge badge-ok">已下载</span>' : ' <span class="badge badge-off">未下载</span>') +
         ' <span class="hint">' + m.fileCount + " 个文件</span></div>" +
         '<div class="row" style="margin:2px 0 8px 0"><a class="hint" href="' + esc(m.url || "") + '" target="_blank">' + esc(m.url || "") + "</a>" +
         (!m.hasLocal && m.url
@@ -493,7 +493,7 @@ export function bindSettingsHashSearch() {
   const hss = $("#hashSearchBtn");
   if (hss) hss.addEventListener("click", hashSearch);
   const hsi = $("#hashSearchInput");
-  if (hsi) hsi.addEventListener("keydown", (e) => { if (e.key === "Enter") hashSearch(); });
+  if (hsi) hsi.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) hashSearch(); });
 }
 
 export function bindSettings() {

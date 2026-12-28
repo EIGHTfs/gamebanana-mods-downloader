@@ -142,7 +142,7 @@ export function bindMappingCombo() {
     } else if (e.key === "ArrowUp") {
       const items = document.querySelectorAll("#mmComboList .combo-item");
       if (items.length) { e.preventDefault(); const cur = document.querySelector("#mmComboList .combo-item.hover") || items[0]; cur.classList.remove("hover"); (cur.previousElementSibling || items[items.length - 1]).classList.add("hover"); }
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" && !e.isComposing) {
       const cur = document.querySelector("#mmComboList .combo-item.hover");
       if (cur) { e.preventDefault(); $("#mmAddEn").value = cur.dataset.v; $("#mmComboList").style.display = "none"; }
     } else if (e.key === "Escape") {

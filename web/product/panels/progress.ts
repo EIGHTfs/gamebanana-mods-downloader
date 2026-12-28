@@ -12,7 +12,7 @@ export const html = `
     <!-- 2026-09-02（#16-B）：下载任务 json 导入/导出（存档备份 / 换端迁移） -->
     <button id="taskExportBtn" type="button" class="ghost" title="导出当前下载任务为 json（含已排队的链接）">导出任务 json</button>
     <button id="taskImportBtn" type="button" class="ghost" title="从任务 json 导入链接加入下载队列">导入任务 json</button>
-    <input type="file" id="taskImportFile" accept=".json,application/json" style="display:none">
+    <input type="file" id="taskImportFile" accept=".json,application/json" aria-label="导入任务 json" style="display:none">
   </div>
   <div class="status" id="taskJsonStatus"></div>
   <div class="progress-wrap mt">

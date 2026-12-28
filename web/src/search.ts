@@ -136,7 +136,7 @@ export function bindKeywordSearch() {
   // 关键词搜索入口保留（2026-10-08：它是独立功能，浏览器扩展 crx/extension/search.js 也走同一端点；
   //   只有「选角色」改成了按角色分类抓取，见下方 pickRole）。
   $("#kwSearchBtn").addEventListener("click", keywordSearch);
-  $("#kwInput").addEventListener("keydown", (e) => { if (e.key === "Enter") keywordSearch(); });
+  $("#kwInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) keywordSearch(); });
 
   // ---- 2026-08-27：搜索页「选角色」——从香蕉网获取角色列表（同设置页手动添加映射的机制，仓库目录写死"角色"）----
   const roleInput = $("#kwRoleInput");
@@ -182,7 +182,7 @@ export function bindKeywordSearch() {
     } else if (e.key === "ArrowUp") {
       const items = document.querySelectorAll("#kwRoleCombo .combo-item");
       if (items.length) { e.preventDefault(); const cur = document.querySelector("#kwRoleCombo .combo-item.hover") || items[0]; cur.classList.remove("hover"); (cur.previousElementSibling || items[items.length - 1]).classList.add("hover"); }
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" && !e.isComposing) {
       const cur = document.querySelector("#kwRoleCombo .combo-item.hover");
       if (cur) { e.preventDefault(); roleInput.value = cur.dataset.v; roleCombo.style.display = "none"; pickRole(cur.dataset.v); }
     } else if (e.key === "Escape") {
@@ -284,7 +284,7 @@ export function renderSearchResults(reset = false) {
 
   const rowHtml = (it) => `
     <div class="result-item">
-      <input type="checkbox" id="cb-${it.modId}">
+      <input type="checkbox" id="cb-${it.modId}" aria-label="选择 ${esc(it.name)}">
       <span class="badge ${it.isNsfw ? "nsfw" : "normal"}">${it.isNsfw ? "NSFW" : "普通"}</span>
       <span class="name"><a href="${esc(it.profileUrl)}" target="_blank">${esc(it.name)}</a></span>
       <span class="meta">${esc(it.game)} · ${esc(it.author)}</span>

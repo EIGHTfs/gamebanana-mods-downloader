@@ -120,6 +120,7 @@ var GameBananaWeb = (() => {
   }
   function setStatus(el, msg, type = "") {
     if (!el) return;
+    if (!el.hasAttribute("aria-live")) el.setAttribute("aria-live", "polite");
     el.textContent = msg;
     el.className = type && type !== "status" ? "status " + type : "status";
   }
@@ -129,14 +130,22 @@ var GameBananaWeb = (() => {
       el = document.createElement("div");
       el.id = "appToast";
       el.className = "app-toast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.setAttribute("aria-atomic", "true");
       document.body.appendChild(el);
     }
+    el.setAttribute("aria-live", type === "err" ? "assertive" : "polite");
+    el.setAttribute("role", type === "err" ? "alert" : "status");
     el.textContent = msg;
     el.className = "app-toast " + (type === "err" ? "err" : "ok") + " show";
     clearTimeout(_toastTimer);
     setToastTimer(setTimeout(() => {
       el.classList.remove("show");
     }, 3200));
+  }
+  function confirmDanger(msg) {
+    return window.confirm(msg);
   }
   function fmtSpeed(s) {
     if (!s || s <= 0) return "";
@@ -217,17 +226,46 @@ var GameBananaWeb = (() => {
   }
 
   // web/shared/src/tabs.ts
+  function activate(tab, focus) {
+    const bar = tab.closest(".tabbars, .tabs-bar, #tabs") || tab.parentElement;
+    const tabs = Array.from((bar || document).querySelectorAll(".tab"));
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.setAttribute("tabindex", on ? "0" : "-1");
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      const on = "panel-" + (tab.dataset.tab || "") === p.id;
+      p.classList.toggle("active", on);
+      p.setAttribute("aria-hidden", on ? "false" : "true");
+    });
+    try {
+      history.replaceState(null, "", "#" + tab.dataset.tab);
+    } catch (_) {
+    }
+    if (focus) tab.focus();
+  }
   function bindTabs() {
     document.querySelectorAll(".tab").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        tab.classList.add("active");
-        $("#panel-" + tab.dataset.tab).classList.add("active");
-        try {
-          history.replaceState(null, "", "#" + tab.dataset.tab);
-        } catch (_) {
+      tab.addEventListener("click", () => activate(tab, false));
+      tab.addEventListener("keydown", (e) => {
+        const key = e.key;
+        if (key !== "ArrowRight" && key !== "ArrowLeft" && key !== "Home" && key !== "End" && key !== "Enter" && key !== " ") return;
+        const bar = tab.closest(".tabbars, .tabs-bar, #tabs") || tab.parentElement;
+        const tabs = Array.from((bar || document).querySelectorAll(".tab"));
+        const i = tabs.indexOf(tab);
+        e.preventDefault();
+        if (key === "Enter" || key === " ") {
+          activate(tab, true);
+          return;
         }
+        let next = i;
+        if (key === "ArrowRight") next = (i + 1) % tabs.length;
+        else if (key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+        else if (key === "Home") next = 0;
+        else if (key === "End") next = tabs.length - 1;
+        if (tabs[next]) activate(tabs[next], true);
       });
     });
     window.addEventListener("hashchange", () => {
@@ -239,16 +277,22 @@ var GameBananaWeb = (() => {
   }
   function switchTab(name) {
     const tab = document.querySelector(`.tab[data-tab="${name}"]`);
-    if (tab) tab.click();
+    if (tab) activate(tab, false);
   }
   function renderTabBar(tabs) {
     const bar = $("#tabs");
     if (!bar) return;
+    bar.setAttribute("role", "tablist");
     bar.innerHTML = "";
     tabs.forEach((t, i) => {
       const el = document.createElement("div");
       el.className = "tab" + (i === 0 ? " active" : "");
       el.dataset.tab = t.id;
+      el.id = "tab-" + t.id;
+      el.setAttribute("role", "tab");
+      el.setAttribute("aria-selected", i === 0 ? "true" : "false");
+      el.setAttribute("aria-controls", "panel-" + t.id);
+      el.setAttribute("tabindex", i === 0 ? "0" : "-1");
       el.innerHTML = t.label;
       bar.appendChild(el);
     });
@@ -264,6 +308,9 @@ var GameBananaWeb = (() => {
         panel.id = "panel-" + t.id;
         container.appendChild(panel);
       }
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", "tab-" + t.id);
+      panel.setAttribute("aria-hidden", i === 0 ? "false" : "true");
       if (t.html !== void 0) panel.innerHTML = t.html;
     });
   }
@@ -329,9 +376,9 @@ var GameBananaWeb = (() => {
       const st = await api("/api/status");
       if (st.ok && st.needsSetup) {
         const w = $("#noPwdWarn");
-        if (w) w.style.display = "block";
+        if (w) w.hidden = false;
         const lb = $("#logoutBtn");
-        if (lb) lb.style.display = "none";
+        if (lb) lb.hidden = true;
       } else if (st.ok && st.needsAuth) {
         const s = await api("/api/settings");
         if (s.ok !== true) {
@@ -467,6 +514,7 @@ var GameBananaWeb = (() => {
       setStatus($("#searchStatus"), "已停止搜索（保留已找到的结果）");
     });
     $("#clearSearchBtn").addEventListener("click", async () => {
+      if (!confirmDanger("清空搜索列表？当前结果会被删除，无法恢复。")) return;
       setSearchResults([]);
       strategy.renderResults(true);
       await api("/api/search/clear", "POST", {});
@@ -746,7 +794,7 @@ var GameBananaWeb = (() => {
   function bindKeywordSearch() {
     $("#kwSearchBtn").addEventListener("click", keywordSearch);
     $("#kwInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") keywordSearch();
+      if (e.key === "Enter" && !e.isComposing) keywordSearch();
     });
     const roleInput = $("#kwRoleInput");
     const roleCombo = $("#kwRoleCombo");
@@ -816,7 +864,7 @@ var GameBananaWeb = (() => {
           cur.classList.remove("hover");
           (cur.previousElementSibling || items[items.length - 1]).classList.add("hover");
         }
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && !e.isComposing) {
         const cur = document.querySelector("#kwRoleCombo .combo-item.hover");
         if (cur) {
           e.preventDefault();
@@ -927,7 +975,7 @@ var GameBananaWeb = (() => {
     }
     const rowHtml2 = (it) => `
     <div class="result-item">
-      <input type="checkbox" id="cb-${it.modId}">
+      <input type="checkbox" id="cb-${it.modId}" aria-label="选择 ${esc(it.name)}">
       <span class="badge ${it.isNsfw ? "nsfw" : "normal"}">${it.isNsfw ? "NSFW" : "普通"}</span>
       <span class="name"><a href="${esc(it.profileUrl)}" target="_blank">${esc(it.name)}</a></span>
       <span class="meta">${esc(it.game)} · ${esc(it.author)}</span>
@@ -951,23 +999,41 @@ var GameBananaWeb = (() => {
   }
 
   // web/src/lightbox.ts
+  var lastFocus = null;
   function closeLightbox() {
     if (!lightboxEl) return;
     lightboxEl.remove();
     setLightboxEl(null);
     document.removeEventListener("keydown", onLightboxKey);
     document.removeEventListener("wheel", onLightboxWheel);
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+    lastFocus = null;
   }
   function onLightboxKey(e) {
-    if (e.key === "Escape") closeLightbox();
+    if (e.key === "Escape") {
+      closeLightbox();
+      return;
+    }
+    if (e.key === "Tab" && lightboxEl) {
+      const btn = lightboxEl.querySelector(".lightbox-close");
+      if (btn) {
+        e.preventDefault();
+        btn.focus();
+      }
+    }
   }
   function onLightboxWheel() {
     closeLightbox();
   }
   function openLightbox(src, cap) {
     closeLightbox();
+    lastFocus = document.activeElement;
     const mask = document.createElement("div");
     mask.className = "lightbox-mask";
+    mask.setAttribute("role", "dialog");
+    mask.setAttribute("aria-modal", "true");
+    mask.setAttribute("aria-label", cap || "图片预览");
+    mask.tabIndex = -1;
     const img = document.createElement("img");
     img.className = "lightbox-img";
     img.src = src;
@@ -979,6 +1045,16 @@ var GameBananaWeb = (() => {
       c.textContent = cap;
       mask.appendChild(c);
     }
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "lightbox-close";
+    closeBtn.setAttribute("aria-label", "关闭预览");
+    closeBtn.innerHTML = icon("x");
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeLightbox();
+    });
+    mask.appendChild(closeBtn);
     mask.addEventListener("click", (e) => {
       if (e.target === mask) closeLightbox();
     });
@@ -986,6 +1062,7 @@ var GameBananaWeb = (() => {
     setLightboxEl(mask);
     document.addEventListener("keydown", onLightboxKey);
     document.addEventListener("wheel", onLightboxWheel);
+    closeBtn.focus();
   }
 
   // web/src/interactions.ts
@@ -1180,6 +1257,7 @@ var GameBananaWeb = (() => {
       if (r && r.ok) refreshTaskView();
     });
     $("#stopBtn").addEventListener("click", async () => {
+      if (!confirmDanger("终止当前下载任务？列表会被清空，已下载的文件保留。")) return;
       const r = await api("/api/task/stop", "POST", {});
       if (r && r.ok) {
         refreshTaskView();
@@ -1197,6 +1275,7 @@ var GameBananaWeb = (() => {
       } else showFeedback(errorText(r, "重试失败"), "err");
     });
     $("#clearFailBtn").addEventListener("click", async () => {
+      if (!confirmDanger("清除全部失败项？它们会从列表移除（文件保留）。")) return;
       const r = await api("/api/skip-all-failed", "POST", {});
       if (r && r.ok) {
         if (r.skipped > 0 && r.message) showFeedback(r.message, "ok");
@@ -1209,21 +1288,7 @@ var GameBananaWeb = (() => {
     });
   }
   function showFeedback(msg, type) {
-    let el = $("#feedbackToast");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "feedbackToast";
-      el.style.cssText = "position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 20px;border-radius:8px;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:opacity .3s";
-      document.body.appendChild(el);
-    }
-    el.textContent = msg;
-    el.style.background = type === "ok" ? "#1e7d32" : "#c62828";
-    el.style.color = "#fff";
-    el.style.opacity = "1";
-    clearTimeout(el._t);
-    el._t = setTimeout(() => {
-      el.style.opacity = "0";
-    }, 2500);
+    showToast(msg, type === "ok" ? "ok" : "err");
   }
   function startTaskPoll() {
     if (taskPollTimer) clearInterval(taskPollTimer);
@@ -1352,7 +1417,7 @@ var GameBananaWeb = (() => {
         active.forEach((a) => {
           const fromHtml = a.modName ? ` <span class="hint">· 来自 ${esc(a.modName)}</span>` : "";
           const spd = a.speed ? ` <span class="status-text">${icon("zap")} ${fmtSpeed(a.speed)}</span>` : "";
-          html12 += `<div class="item" style="padding:4px 8px;background:rgba(59,130,246,.08)"><span class="icon">${typeIcon(a.type)}</span><span>${esc(a.name)}${fromHtml}</span>${spd}</div>`;
+          html12 += `<div class="item" style="padding:4px 8px;background:var(--tint-info-bg)"><span class="icon">${typeIcon(a.type)}</span><span>${esc(a.name)}${fromHtml}</span>${spd}</div>`;
         });
       }
       activeEl.innerHTML = html12 || "";
@@ -1681,7 +1746,7 @@ var GameBananaWeb = (() => {
       }
     });
     $("#searchGameKw").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") $("#searchGameBtn").click();
+      if (e.key === "Enter" && !e.isComposing) $("#searchGameBtn").click();
     });
     $("#fetchGameBtn").addEventListener("click", async () => {
       const id = parseInt($("#addGameId").value, 10);
@@ -1784,7 +1849,7 @@ var GameBananaWeb = (() => {
       out.innerHTML = list.length ? '<div style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:6px">' + list.map((t) => {
         const miss = (t.missingFiles || []).slice(0, 3).map((m) => esc(m)).join("、");
         const parts = (t.partFiles || []).length ? `，part: ${esc((t.partFiles || [])[0])}` : "";
-        return `<div style="padding:3px 4px;border-bottom:1px dashed var(--border)">${icon("package")} <b>${esc(t.name || t.modId || t.url)}</b>` + (t.game ? ` <span class="hint">(${esc(t.game)})</span>` : "") + `<br><span class="hint" style="font-size:12px">${esc(t.modDir || "")}</span>` + (miss ? `<br><span class="hint" style="font-size:12px;color:var(--warn,#c77)">缺: ${miss}</span>` : "") + parts + `</div>`;
+        return `<div style="padding:3px 4px;border-bottom:1px dashed var(--border)">${icon("package")} <b>${esc(t.name || t.modId || t.url)}</b>` + (t.game ? ` <span class="hint">(${esc(t.game)})</span>` : "") + `<br><span class="hint" style="font-size:12px">${esc(t.modDir || "")}</span>` + (miss ? `<br><span class="hint" style="font-size:12px;color:var(--warn)">缺: ${miss}</span>` : "") + parts + `</div>`;
       }).join("") + "</div>" : '<div class="hint">无未完成任务（全部 mod 下载完整）</div>';
     } catch (e) {
       setStatus(st, "扫描失败: " + e.message, "err");
@@ -1987,7 +2052,7 @@ var GameBananaWeb = (() => {
     if (hq) hq.addEventListener("click", hashQuery);
     const hi = $("#hashInput");
     if (hi) hi.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") hashQuery();
+      if (e.key === "Enter" && !e.isComposing) hashQuery();
     });
     const hr = $("#hashRebuildBtn");
     if (hr) hr.addEventListener("click", async () => {
@@ -2061,7 +2126,7 @@ var GameBananaWeb = (() => {
         st.innerHTML = icon("check") + " 命中 " + r.count + " 个 mod（GameBanana 表）";
         st.className = "status ok";
         res.innerHTML = r.results.map(
-          (m) => '<div class="mm-mis">' + icon("package") + " <b>" + esc(m.modName) + "</b> by " + esc(m.author) + (m.game ? "（" + esc(m.game) + "）" : "") + (m.hasLocal ? ' <span class="badge" style="background:#2e7d32">已下载</span>' : ' <span class="badge" style="background:#888">未下载</span>') + ' <span class="hint">' + m.fileCount + ' 个文件</span></div><div class="row" style="margin:2px 0 8px 0"><a class="hint" href="' + esc(m.url || "") + '" target="_blank">' + esc(m.url || "") + "</a>" + (!m.hasLocal && m.url ? '<button class="ghost" data-dl="' + esc(m.url) + '" style="margin-left:8px">' + icon("download") + " 下载</button>" : "") + "</div>"
+          (m) => '<div class="mm-mis">' + icon("package") + " <b>" + esc(m.modName) + "</b> by " + esc(m.author) + (m.game ? "（" + esc(m.game) + "）" : "") + (m.hasLocal ? ' <span class="badge badge-ok">已下载</span>' : ' <span class="badge badge-off">未下载</span>') + ' <span class="hint">' + m.fileCount + ' 个文件</span></div><div class="row" style="margin:2px 0 8px 0"><a class="hint" href="' + esc(m.url || "") + '" target="_blank">' + esc(m.url || "") + "</a>" + (!m.hasLocal && m.url ? '<button class="ghost" data-dl="' + esc(m.url) + '" style="margin-left:8px">' + icon("download") + " 下载</button>" : "") + "</div>"
         ).join("");
         res.querySelectorAll("button[data-dl]").forEach((btn) => {
           btn.addEventListener("click", async () => {
@@ -2086,7 +2151,7 @@ var GameBananaWeb = (() => {
     if (hss) hss.addEventListener("click", hashSearch);
     const hsi = $("#hashSearchInput");
     if (hsi) hsi.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") hashSearch();
+      if (e.key === "Enter" && !e.isComposing) hashSearch();
     });
   }
   async function loadSettings() {
@@ -2123,7 +2188,7 @@ var GameBananaWeb = (() => {
 <div class="card">
   <h2>下载 Mod</h2>
   <p class="hint">每行一个 Mod 链接或纯数字 id</p>
-  <textarea id="batchInput" rows="8" placeholder="每行一个 Mod 链接或纯数字 id" style="width:100%"></textarea>
+  <textarea id="batchInput" aria-label="Mod 链接或纯数字 id 列表" rows="8" placeholder="每行一个 Mod 链接或纯数字 id" style="width:100%"></textarea>
   <!-- 2026-09-03：「浏览器插件以前可以选择下载内容比如图片，压缩包，这两项我想给现在的server版本加回去」
        下载页勾选、写入 config.json 全局记住；gif 跟图片；HTML 始终生成不设开关。默认两项都开。 -->
   <div class="row mt">
@@ -2165,7 +2230,7 @@ var GameBananaWeb = (() => {
     <!-- 2026-09-02（#16-B）：下载任务 json 导入/导出（存档备份 / 换端迁移） -->
     <button id="taskExportBtn" type="button" class="ghost" title="导出当前下载任务为 json（含已排队的链接）">导出任务 json</button>
     <button id="taskImportBtn" type="button" class="ghost" title="从任务 json 导入链接加入下载队列">导入任务 json</button>
-    <input type="file" id="taskImportFile" accept=".json,application/json" style="display:none">
+    <input type="file" id="taskImportFile" accept=".json,application/json" aria-label="导入任务 json" style="display:none">
   </div>
   <div class="status" id="taskJsonStatus"></div>
   <div class="progress-wrap mt">
@@ -2242,7 +2307,7 @@ var GameBananaWeb = (() => {
     <button class="ghost" id="clearSearchBtn" type="button">清空列表</button>
     <button class="ghost" id="exportSearchBtn" type="button" title="导出当前搜索记录为 JSON 文件（备份/迁移用）">导出记录</button>
     <button class="ghost" id="importSearchBtn" type="button" title="上传 JSON 文件导入搜索记录（按 modId 合并，导入覆盖原有）">导入记录</button>
-    <input type="file" id="importSearchFile" accept=".json,application/json" style="display:none">
+    <input type="file" id="importSearchFile" accept=".json,application/json" aria-label="导入搜索记录" style="display:none">
   </div>
   <div class="result-list" id="searchResultList"><div class="empty">尚未搜索</div></div>
 </div>
@@ -2294,7 +2359,7 @@ var GameBananaWeb = (() => {
       <h2>默认下载位置</h2>
       <p class="hint">未在下方配置下载路径的游戏，下载时自动落到<b>该根目录/游戏名</b>文件夹（下载时自动创建游戏名目录）。留空则不启用默认位置（未配置的游戏下载会报错提示）。</p>
       <div class="row">
-        <input type="text" id="defaultDownloadPath" placeholder="/volume1/downloads/…" style="flex:1;min-width:200px">
+        <input type="text" id="defaultDownloadPath" placeholder="/volume1/downloads/…" aria-label="默认下载路径" style="flex:1;min-width:200px">
       </div>
       <div class="row mt">
         <button class="primary" id="saveDefaultPathBtn" type="button">保存默认下载位置</button>
@@ -2469,7 +2534,7 @@ var GameBananaWeb = (() => {
           cur.classList.remove("hover");
           (cur.previousElementSibling || items[items.length - 1]).classList.add("hover");
         }
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && !e.isComposing) {
         const cur = document.querySelector("#mmComboList .combo-item.hover");
         if (cur) {
           e.preventDefault();
@@ -2649,10 +2714,10 @@ var GameBananaWeb = (() => {
       <h2>HTML 反查</h2>
       <p class="hint">输入文件 hash（md5）<b>或图片原始短名</b>（GameBanana 原名），反查它属于哪个 mod。三索引：GameBanana 信息表（hash → 线上 mod 信息）+ 本地表（hash → 实际下载位置）+ HTML 表（GameBanana 原名短名 → mod，扫描全部 description.html）。</p>
       <div class="row">
-        <input type="text" id="hashInput" placeholder="hash 或图片短名" style="width:340px">
+        <input type="text" id="hashInput" placeholder="hash 或图片短名" aria-label="hash 或图片短名" style="width:340px">
         <button id="hashQueryBtn" type="button">查询</button>
         <!-- 2026-09-02：重建索引支持选游戏（索引按游戏分文件存 json/index/<游戏名>.json） -->
-        <select id="hashRebuildGame" title="选择要重建索引的游戏（默认全部）" style="max-width:230px">
+        <select id="hashRebuildGame" title="选择要重建索引的游戏（默认全部）" aria-label="要重建索引的游戏" style="max-width:230px">
           <option value="">全部游戏</option>
         </select>
         <button id="hashRebuildBtn" type="button" class="ghost" title="下载了新 mod 后重建索引（启动时也会自动建）；选某游戏则只重建该游戏索引">重建索引</button>
@@ -2705,7 +2770,7 @@ var GameBananaWeb = (() => {
       <div id="hashResult"></div>
       <hr style="border:none;border-top:1px dashed var(--border);margin:12px 0">
       <div class="row">
-        <input type="text" id="hashSearchInput" placeholder="按 mod 名 / 作者搜索" style="width:340px">
+        <input type="text" id="hashSearchInput" placeholder="按 mod 名 / 作者搜索" aria-label="按 mod 名或作者搜索索引" style="width:340px">
         <button id="hashSearchBtn" type="button">搜索</button>
       </div>
       <div class="status" id="hashSearchStatus"></div>
@@ -2729,10 +2794,10 @@ var GameBananaWeb = (() => {
       <h2>修改密码</h2>
       <p class="hint">已设过密码时需先填旧密码；首次设置可留空。</p>
       <div class="row">
-        <input type="password" id="oldPwd" placeholder="旧密码（已设密码时必填）" style="flex:1">
+        <input type="password" id="oldPwd" placeholder="旧密码（已设密码时必填）" aria-label="旧密码" autocomplete="current-password" style="flex:1">
       </div>
       <div class="row mt">
-        <input type="password" id="newPwd" placeholder="新密码（至少 4 位）" style="flex:1">
+        <input type="password" id="newPwd" placeholder="新密码（至少 4 位）" aria-label="新密码" autocomplete="new-password" style="flex:1">
         <button class="primary" id="changePwdBtn" type="button">修改</button>
       </div>
       <div class="status" id="pwdStatus"></div>
@@ -2750,7 +2815,7 @@ var GameBananaWeb = (() => {
       <div class="row">
         <button class="primary" id="exportDataBtn" type="button">${icon("download")} 导出用户数据</button>
         <button class="ghost" id="importDataBtn" type="button">${icon("upload")} 导入用户数据</button>
-        <input type="file" id="importDataFile" accept=".zip" style="display:none">
+        <input type="file" id="importDataFile" accept=".zip" aria-label="导入数据备份 zip" style="display:none">
       </div>
       <div class="status" id="dataStatus"></div>
     </div>

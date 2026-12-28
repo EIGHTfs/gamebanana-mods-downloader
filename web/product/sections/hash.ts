@@ -6,10 +6,10 @@ export const html = `
       <h2>HTML 反查</h2>
       <p class="hint">输入文件 hash（md5）<b>或图片原始短名</b>（GameBanana 原名），反查它属于哪个 mod。三索引：GameBanana 信息表（hash → 线上 mod 信息）+ 本地表（hash → 实际下载位置）+ HTML 表（GameBanana 原名短名 → mod，扫描全部 description.html）。</p>
       <div class="row">
-        <input type="text" id="hashInput" placeholder="hash 或图片短名" style="width:340px">
+        <input type="text" id="hashInput" placeholder="hash 或图片短名" aria-label="hash 或图片短名" style="width:340px">
         <button id="hashQueryBtn" type="button">查询</button>
         <!-- 2026-09-02：重建索引支持选游戏（索引按游戏分文件存 json/index/<游戏名>.json） -->
-        <select id="hashRebuildGame" title="选择要重建索引的游戏（默认全部）" style="max-width:230px">
+        <select id="hashRebuildGame" title="选择要重建索引的游戏（默认全部）" aria-label="要重建索引的游戏" style="max-width:230px">
           <option value="">全部游戏</option>
         </select>
         <button id="hashRebuildBtn" type="button" class="ghost" title="下载了新 mod 后重建索引（启动时也会自动建）；选某游戏则只重建该游戏索引">重建索引</button>
@@ -62,7 +62,7 @@ export const html = `
       <div id="hashResult"></div>
       <hr style="border:none;border-top:1px dashed var(--border);margin:12px 0">
       <div class="row">
-        <input type="text" id="hashSearchInput" placeholder="按 mod 名 / 作者搜索" style="width:340px">
+        <input type="text" id="hashSearchInput" placeholder="按 mod 名 / 作者搜索" aria-label="按 mod 名或作者搜索索引" style="width:340px">
         <button id="hashSearchBtn" type="button">搜索</button>
       </div>
       <div class="status" id="hashSearchStatus"></div>

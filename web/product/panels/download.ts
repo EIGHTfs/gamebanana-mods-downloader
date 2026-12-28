@@ -3,7 +3,7 @@ export const html = `
 <div class="card">
   <h2>下载 Mod</h2>
   <p class="hint">每行一个 Mod 链接或纯数字 id</p>
-  <textarea id="batchInput" rows="8" placeholder="每行一个 Mod 链接或纯数字 id" style="width:100%"></textarea>
+  <textarea id="batchInput" aria-label="Mod 链接或纯数字 id 列表" rows="8" placeholder="每行一个 Mod 链接或纯数字 id" style="width:100%"></textarea>
   <!-- 2026-09-03：「浏览器插件以前可以选择下载内容比如图片，压缩包，这两项我想给现在的server版本加回去」
        下载页勾选、写入 config.json 全局记住；gif 跟图片；HTML 始终生成不设开关。默认两项都开。 -->
   <div class="row mt">
