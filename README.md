@@ -35,7 +35,7 @@ npx gamebanana-mods-downloader --port <端口>
 
 | 项 | 要求 |
 | --- | --- |
-| Node.js | 20+（零 npm 依赖，不建 `package.json`） |
+| Node.js | 20+（运行时依赖仅 fflate，启动脚本自动安装） |
 | 平台 | Linux / macOS；Windows 用 `start-windows*.bat` |
 | 网络 | 能访问 gamebanana.com；部分 mod 需登录 Cookie |
 
@@ -73,7 +73,7 @@ PID 文件为项目根 `<项目名>.pid`（不入库）；日志超过 10MB 在 
 
 ### 网页界面
 
-四个选项卡：**⬇ 下载 / 📊 下载进度 / 🔍 搜索 / ⚙ 设置**，右上角切换主题。
+四个选项卡：**下载 / 下载进度 / 搜索 / 设置**，右上角切换主题。
 
 | 选项卡 | 能做什么 |
 | --- | --- |
